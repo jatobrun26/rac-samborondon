@@ -161,7 +161,7 @@ Etapa, el Contacto ni el Responsable**: eso lo llevas tú. Los socios (correo en
 
 | Columna | Quién la llena | Para qué |
 |---|---|---|
-| **Etapa** | tú | *Voluntario/a* → *Aspirante* → *Socio/a*, o *No continuó*. |
+| **Etapa** | tú | *Voluntario/a* → *Aspirante* → *Socio/a*, o *No continuó*. *Posible aliado*: mayor de 40, no sigue el proceso pero puede ayudar como aliado por su experiencia. La **Edad** mayor de 40 se pinta de naranja. |
 | **Contacto** | tú | *Por contactar* → *Mensaje preliminar enviado* → *Respondió*, o *Sin respuesta* (te rendiste; sale de la lista). |
 | **En el grupo** | tú | Casilla: ya está en el grupo de WhatsApp. |
 | **Presentó proyecto** | tú | Casilla: el aspirante ya presentó su proyecto. |
@@ -189,7 +189,7 @@ vez hecha, con Estado *Realizada*.
 Pestaña que se calcula sola. No se escribe nada en ella, salvo las celdas amarillas.
 
 - **Cifras:** nos escribieron (total y últimos 30 días), voluntarios, en el grupo,
-  aspirantes, socios activos y no continuaron.
+  aspirantes, socios activos, no continuaron y posibles aliados.
 - **Embudo:** cuántos llegaron a cada paso (les escribimos, respondieron, en el grupo,
   fueron a una actividad, aspirantes, socios) y qué % del total. Cuenta hasta dónde
   llegó cada uno, aunque después haya pasado a *No continuó*.
@@ -206,7 +206,7 @@ Pestaña que se calcula sola. No se escribe nada en ella, salvo las celdas amari
 
 Los 7, 6 y 30 son las celdas amarillas: cámbialos cuando quieras. Para sacar a
 alguien de la lista, actualiza su fila en Aspirantes (cambia Contacto, marca el
-grupo, etc.). No aparecen *Socio/a*, *No continuó* ni *Sin respuesta*.
+grupo, etc.). No aparecen *Socio/a*, *No continuó*, *Posible aliado* ni *Sin respuesta*.
 
 #### El botón *Escribir*
 
