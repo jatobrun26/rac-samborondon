@@ -526,13 +526,35 @@ function findApplicant_(base, who) {
   const C = headerIndex_(sh, AP);
   const email = String(who.email || '').trim().toLowerCase();
   const phone = phoneKey_(who.phone);
-  for (let i = 1; i < values.length; i++) {
-    const row = values[i];
-    const hitEmail = email && C.email >= 0 && String(row[C.email]).trim().toLowerCase() === email;
-    const hitPhone = phone && C.phone >= 0 && phoneKey_(row[C.phone]) === phone;
-    if (hitEmail || hitPhone) return { row: i + 1, name: String(row[C.name]).trim() };
+  const found = i => ({ row: i + 1, name: String(values[i][C.name]).trim() });
+  const emailAt = i => (C.email >= 0 ? String(values[i][C.email]).trim().toLowerCase() : '');
+  if (email) {
+    for (let i = 1; i < values.length; i++) if (emailAt(i) === email) return found(i);
+  }
+  // Si no coincide el correo, basta el teléfono (la misma persona a veces usa otro correo).
+  if (phone && C.phone >= 0) {
+    for (let i = 1; i < values.length; i++) if (phoneKey_(values[i][C.phone]) === phone) return found(i);
   }
   return null;
+}
+
+/** Evita que un texto que empieza con = + - @ se guarde como fórmula. */
+function escape_(v) {
+  return typeof v === 'string' && /^[=+\-@]/.test(v) ? "'" + v : v;
+}
+
+/**
+ * Escribe la fila justo debajo del último valor de la columna key (0). No usa
+ * appendRow porque las casillas (FALSE) hacen que la hoja parezca llena hasta abajo.
+ */
+function writeAfterLast_(sh, row, key) {
+  const col = sh.getRange(1, key + 1, sh.getMaxRows(), 1).getValues();
+  let last = 1;
+  for (let i = col.length - 1; i >= 1; i--) if (String(col[i][0]).trim() !== '') { last = i + 1; break; }
+  const target = last + 1;
+  if (target > sh.getMaxRows()) sh.appendRow(row);
+  else sh.getRange(target, 1, 1, row.length).setValues([row]);
+  return target;
 }
 
 /**
@@ -560,7 +582,7 @@ function upsertApplicant_(base, p, when) {
 
   if (!hit) {
     const row = new Array(width).fill('');
-    const set = (i, v) => { if (i >= 0) row[i] = v; };
+    const set = (i, v) => { if (i >= 0) row[i] = escape_(v); };
     set(C.date, when || new Date());
     set(C.name, p.name);
     set(C.age, age);
@@ -572,15 +594,14 @@ function upsertApplicant_(base, p, when) {
     set(C.stage, STAGE.volunteer);
     set(C.contact, CONTACT.pending);
     set(C.notes, note);
-    sh.appendRow(row);
-    return { status: 'new', row: sh.getLastRow() };
+    return { status: 'new', row: writeAfterLast_(sh, row, C.name) };
   }
 
   // Ya existe: completar lo que falte y sumar la nota.
   const rowNum = hit.row;
   const cur = sh.getRange(rowNum, 1, 1, width).getValues()[0];
   const fill = (i, v) => {
-    if (i >= 0 && v !== '' && v != null && String(cur[i]).trim() === '') sh.getRange(rowNum, i + 1).setValue(v);
+    if (i >= 0 && v !== '' && v != null && String(cur[i]).trim() === '') sh.getRange(rowNum, i + 1).setValue(escape_(v));
   };
   fill(C.age, age);
   fill(C.phone, p.phone || '');
@@ -590,7 +611,7 @@ function upsertApplicant_(base, p, when) {
     const ids = String(cur[C.activity]).split(',').map(s => s.trim()).filter(Boolean);
     if (ids.indexOf(p.activityId) < 0) {
       ids.push(p.activityId);
-      sh.getRange(rowNum, C.activity + 1).setValue(ids.join(', '));
+      sh.getRange(rowNum, C.activity + 1).setValue(escape_(ids.join(', ')));
     }
   }
   if (C.notes >= 0) {
@@ -687,6 +708,7 @@ const AT = { activity: 'ID actividad', name: 'Nombre', origin: 'Origen', date: '
 
 /**
  * Activador sobre la Base. En Aspirantes guarda solo:
+ *  - Nombre nuevo sin fecha      → "Fecha de contacto" = hoy
  *  - Contacto cambia            → "Último cambio de contacto" = hoy
  *  - Etapa pasa a Aspirante     → "Fecha como aspirante" = hoy (si estaba vacía)
  *  - Etapa pasa a Socio/a       → "Fecha como socio/a" = hoy (si estaba vacía)
@@ -700,7 +722,7 @@ function onBaseEdit(e) {
   const c1 = e.range.getColumn() - 1;
   const c2 = e.range.getLastColumn() - 1;
   const touches = i => i >= 0 && i >= c1 && i <= c2;
-  if (!touches(C.contact) && !touches(C.stage)) return;
+  if (!touches(C.contact) && !touches(C.stage) && !touches(C.name)) return;
 
   const first = Math.max(2, e.range.getRow());
   const last = e.range.getLastRow();
@@ -711,6 +733,10 @@ function onBaseEdit(e) {
 
   rows.forEach((r, k) => {
     const rowNum = first + k;
+    // Fila agregada a mano: se le pone la Fecha de contacto.
+    if (touches(C.name) && C.date >= 0 && String(r[C.name]).trim() && String(r[C.date]).trim() === '') {
+      sh.getRange(rowNum, C.date + 1).setValue(now);
+    }
     if (touches(C.contact) && C.contactChanged >= 0 && String(r[C.contact]).trim()) {
       sh.getRange(rowNum, C.contactChanged + 1).setValue(now);
     }
@@ -756,8 +782,8 @@ function addAttendance_(base, a) {
   const want = key(a.activityId, a.name);
   if (values.slice(1).some(r => key(r[C.activity], r[C.name]) === want)) return 'exists';
   const row = new Array(values[0].length).fill('');
-  row[C.activity] = a.activityId;
-  row[C.name] = a.name;
+  row[C.activity] = escape_(a.activityId);
+  row[C.name] = escape_(a.name);
   if (C.origin >= 0) row[C.origin] = a.origin || 'Manual';
   if (C.date >= 0) row[C.date] = a.when || new Date();
   sh.appendRow(row);

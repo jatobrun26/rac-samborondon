@@ -25,11 +25,13 @@ function mkSheet(name, rows) {
     },
     appendRow(r) { this.rows.push(r.slice()); },
     getLastRow() { return this.rows.length; },
+    getMaxRows() { return this.rows.length; },
     getRange(r, c, nr = 1, nc = 1) {
       const s = this;
       return {
         setValue(v) { ensure(s, r, c); s.rows[r - 1][c - 1] = v; },
         getValue() { const v = (s.rows[r - 1] || [])[c - 1]; return v == null ? '' : v; },
+        setValues(vals) { vals.forEach((rowVals, i) => rowVals.forEach((v, j) => { ensure(s, r + i, c + j); s.rows[r - 1 + i][c - 1 + j] = v; })); },
         getValues() {
           const out = [];
           for (let i = 0; i < nr; i++) {
