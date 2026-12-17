@@ -39,8 +39,11 @@ configura **una sola vez** y toma unos 10 minutos.
 3. `setup` hace tres cosas:
    - Crea la carpeta privada **"Comprobantes de donaciones (web)"** en tu Drive
      y guarda su ID en *Configuración*.
-   - Instala el activador que pasa las donaciones **Validadas** a la Base.
+   - Instala tres activadores: donaciones **Validadas** → Base; **Asistió = Sí** en
+     Inscripciones → *Asistencia* de la Base; y las fechas automáticas de *Aspirantes*.
    - Muestra en el registro los datos que verá la web (para revisar).
+4. Si ya lo habías corrido antes, **córrelo otra vez** cada vez que el código traiga
+   activadores nuevos. Reemplaza los anteriores, no los duplica.
 
 ## 3. Publicar como aplicación web
 
@@ -139,36 +142,74 @@ La página se actualiza ~1 minuto después de editar las hojas.
 
 Llegan a **Inscripciones** (hoja Web). Después de la actividad pueden marcar
 **Asistió**. Un mismo correo no puede inscribirse dos veces en la misma actividad.
-Cada inscripción también pasa a **Aspirantes**.
+Cada inscripción también pasa a **Aspirantes**, y si marcas **Asistió = Sí** la
+persona se anota sola en **Asistencia** (Origen *Web*).
 
 ## Aspirantes: un solo control por persona
 
 **Aspirantes** (en la Base) es la lista única de gente a la que hay que escribir y
-darle seguimiento. Llegan solos ahí:
-
-- quienes se inscriben en una actividad,
-- quienes escriben como **voluntario/a** o para **ser parte del club**.
+darle seguimiento. Llegan solos ahí quienes se inscriben en una actividad y quienes
+escriben como **voluntario/a** o para **ser parte del club**. Todos entran como
+**Voluntario/a** y **Por contactar**.
 
 Cada persona aparece **una sola vez**. Se reconoce por el **correo** o por el
 **teléfono** (los últimos 9 dígitos, así `0991234567` y `+593 99 123 4567` son la
-misma persona).
+misma persona). Si ya estaba, no se crea otra fila: se suma la actividad, se llenan
+los datos que faltaban y se agrega una nota con fecha. **El script nunca cambia la
+Etapa, el Contacto ni el Responsable**: eso lo llevas tú. Los socios (correo en
+*Socios*) no se agregan.
 
-- **Si es nueva:** fila con Estado *Nuevo contacto*, "Cómo nos conoció: Página
-  web" y una nota con fecha de lo que hizo.
-- **Si ya estaba:** no se crea otra fila. Se suma el ID a *Actividad donde
-  participó*, se llenan los datos que faltaban (edad, teléfono, Instagram) y se
-  agrega una nota con fecha en *Notas*. **El Estado y el Responsable no se tocan**:
-  esos los cambian ustedes mientras le van escribiendo.
-- **Si es socio/a** (su correo está en *Socios*), no se agrega.
+| Columna | Quién la llena | Para qué |
+|---|---|---|
+| **Etapa** | tú | *Voluntario/a* → *Aspirante* → *Socio/a*, o *No continuó*. |
+| **Contacto** | tú | *Por contactar* → *Mensaje preliminar enviado* → *Respondió*, o *Sin respuesta* (te rendiste; sale de la lista). |
+| **En el grupo** | tú | Casilla: ya está en el grupo de WhatsApp. |
+| **Proyecto presentado** | tú | Fecha en que el aspirante presentó su proyecto. |
+| Actividades inscritas (web) | script | IDs de las actividades en que se inscribió por la web. |
+| Último cambio de contacto | **sola** | Se pone la fecha cada vez que cambias *Contacto*. |
+| Fecha como aspirante / como socio/a | **sola** | Se pone la fecha la primera vez que la Etapa pasa a *Aspirante* / *Socio/a*. |
 
-El correo de aviso dice si la persona es nueva o ya estaba, con su número de fila.
+Las columnas grises se llenan solas: no las edites. Si agregas a alguien a mano y
+dejas Etapa o Contacto vacíos, cuenta como *Voluntario/a* y *Por contactar*.
 
-### Pasar a quienes llegaron antes de este cambio (una sola vez)
+## Asistencia
 
-En el editor de Apps Script elige la función **`backfillApplicants`** y pulsa
-**Ejecutar**. Pasa a Aspirantes a todos los de *Inscripciones* y a los voluntarios
-o interesados de *Mensajes* que aún no estaban. No duplica a nadie y, si se corre
-dos veces, tampoco repite notas.
+Una fila por persona y actividad. Después de cada actividad, elige el **ID** y el
+**Nombre** de las listas (el nombre sale de Aspirantes; si alguien no está, agrégalo
+primero a Aspirantes). Los que marcaste *Asistió = Sí* en Inscripciones ya aparecen
+solos. Para que una actividad cuente, debe estar en *Actividades* con fecha y, una
+vez hecha, con Estado *Realizada*.
+
+## Seguimiento
+
+Pestaña que se calcula sola. No se escribe nada en ella, salvo las celdas amarillas.
+
+- **Cifras:** nos escribieron (total y últimos 30 días), voluntarios, en el grupo,
+  aspirantes, socios activos y no continuaron.
+- **Embudo:** cuántos llegaron a cada paso (les escribimos, respondieron, en el grupo,
+  fueron a una actividad, aspirantes, socios) y qué % del total. Cuenta hasta dónde
+  llegó cada uno, aunque después haya pasado a *No continuó*.
+- **A quién escribirle hoy:** una fila por persona con el botón *Escribir* (abre
+  WhatsApp) y el motivo más urgente:
+
+| Orden | Motivo | Cuándo aparece |
+|---|---|---|
+| 1 | Nuevo, sin contactar (N días) | Contacto = *Por contactar* |
+| 2 | Respondió: agregar al grupo | Contacto = *Respondió* y sin casilla *En el grupo* |
+| 3 | No responde hace N días | *Mensaje preliminar enviado* hace 7 días o más |
+| 4 | N actividades sin participar | Voluntario/a sin asistencias y 6 o más actividades *Realizadas* desde que llegó |
+| 5 | N días como aspirante sin proyecto | Aspirante hace 30 días o más y sin *Proyecto presentado* |
+
+Los 7, 6 y 30 son las celdas amarillas: cámbialos cuando quieras. Para sacar a
+alguien de la lista, actualiza su fila en Aspirantes (cambia Contacto, marca el
+grupo, etc.). No aparecen *Socio/a*, *No continuó* ni *Sin respuesta*.
+
+### Pasar a quienes llegaron antes (una sola vez)
+
+En el editor de Apps Script elige **`backfillApplicants`** y pulsa **Ejecutar**.
+Pasa a Aspirantes a todos los de *Inscripciones* y a los voluntarios o interesados de
+*Mensajes*, y anota en Asistencia a los que tienen *Asistió = Sí*. No duplica a nadie
+y, si se corre dos veces, tampoco repite notas.
 
 ---
 
