@@ -38,6 +38,7 @@ const BASE = {
   allies: 'Aliados',
   donations: 'Donaciones',
   applicants: 'Aspirantes',
+  attendance: 'Asistencia',
 };
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -645,7 +646,7 @@ function backfillApplicants() {
   const web = web_();
   const config = readConfig_(web);
   const base = base_(config);
-  const tally = { new: 0, updated: 0, member: 0 };
+  const tally = { new: 0, updated: 0, member: 0, attended: 0 };
 
   const ins = web.getSheetByName(WEB.registrations).getDataRange().getValues().slice(1);
   ins.forEach(r => {
@@ -656,6 +657,7 @@ function backfillApplicants() {
       note: `Inscripción web: ${title} (${id})`,
     }, when instanceof Date ? when : null);
     tally[res.status]++;
+    if (attendFromRegistration_(base, r) === 'added') tally.attended++;
   });
 
   const msgSh = web.getSheetByName(WEB.messages);
@@ -673,7 +675,93 @@ function backfillApplicants() {
     msgSh.getRange(i + 1, 8).setValue('Sí');
   }
 
-  console.log(`Aspirantes: ${tally.new} nuevos, ${tally.updated} ya estaban (nota agregada), ${tally.member} socios omitidos.`);
+  console.log(`Aspirantes: ${tally.new} nuevos, ${tally.updated} ya estaban (nota agregada), ${tally.member} socios omitidos. Asistencias pasadas: ${tally.attended}.`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Fechas automáticas y asistencia (activadores instalables, setup())  */
+/* ------------------------------------------------------------------ */
+
+// Encabezados de Asistencia (Base).
+const AT = { activity: 'ID actividad', name: 'Nombre', origin: 'Origen', date: 'Fecha de registro' };
+
+/**
+ * Activador sobre la Base. En Aspirantes guarda solo:
+ *  - Contacto cambia            → "Último cambio de contacto" = hoy
+ *  - Etapa pasa a Aspirante     → "Fecha como aspirante" = hoy (si estaba vacía)
+ *  - Etapa pasa a Socio/a       → "Fecha como socio/a" = hoy (si estaba vacía)
+ * Funciona al pegar o editar varias filas a la vez.
+ */
+function onBaseEdit(e) {
+  if (!e || !e.range) return;
+  const sh = e.range.getSheet();
+  if (sh.getName() !== BASE.applicants) return;
+  const C = headerIndex_(sh, AP);
+  const c1 = e.range.getColumn() - 1;
+  const c2 = e.range.getLastColumn() - 1;
+  const touches = i => i >= 0 && i >= c1 && i <= c2;
+  if (!touches(C.contact) && !touches(C.stage)) return;
+
+  const first = Math.max(2, e.range.getRow());
+  const last = e.range.getLastRow();
+  if (last < first) return;
+  const width = sh.getDataRange().getValues()[0].length;
+  const rows = sh.getRange(first, 1, last - first + 1, width).getValues();
+  const now = new Date();
+
+  rows.forEach((r, k) => {
+    const rowNum = first + k;
+    if (touches(C.contact) && C.contactChanged >= 0 && String(r[C.contact]).trim()) {
+      sh.getRange(rowNum, C.contactChanged + 1).setValue(now);
+    }
+    if (touches(C.stage)) {
+      const stage = String(r[C.stage]).trim();
+      const target = stage === STAGE.applicant ? C.applicantSince : stage === STAGE.member ? C.memberSince : -1;
+      if (target >= 0 && String(r[target]).trim() === '') sh.getRange(rowNum, target + 1).setValue(now);
+    }
+  });
+}
+
+/** Activador sobre la hoja Web: "Asistió = Sí" en Inscripciones → fila en Asistencia de la Base. */
+function onRegistrationEdit(e) {
+  if (!e || !e.range) return;
+  const sh = e.range.getSheet();
+  const ATTENDED_COL = 7; // G · Asistió
+  if (sh.getName() !== WEB.registrations) return;
+  if (e.range.getColumn() > ATTENDED_COL || e.range.getLastColumn() < ATTENDED_COL) return;
+  const first = Math.max(2, e.range.getRow());
+  const last = e.range.getLastRow();
+  if (last < first) return;
+  const base = base_(readConfig_(e.source));
+  sh.getRange(first, 1, last - first + 1, ATTENDED_COL).getValues().forEach(r => {
+    attendFromRegistration_(base, r);
+  });
+}
+
+/** r = fila de Inscripciones [Fecha, ID, Actividad, Nombre, Correo, Teléfono, Asistió]. */
+function attendFromRegistration_(base, r) {
+  if (!/^s[ií]/i.test(String(r[6]).trim())) return null;
+  const hit = findApplicant_(base, { email: r[4], phone: r[5] });
+  if (!hit || !hit.name) return null;
+  return addAttendance_(base, { activityId: String(r[1]).trim(), name: hit.name, origin: 'Web', when: new Date() });
+}
+
+/** Agrega una asistencia si no existe ya la misma actividad + nombre. */
+function addAttendance_(base, a) {
+  const sh = base.getSheetByName(BASE.attendance);
+  if (!sh || !a.activityId || !a.name) return 'missing';
+  const C = headerIndex_(sh, AT);
+  const values = sh.getDataRange().getValues();
+  const key = (id, n) => String(id).trim() + '|' + String(n).trim().toLowerCase();
+  const want = key(a.activityId, a.name);
+  if (values.slice(1).some(r => key(r[C.activity], r[C.name]) === want)) return 'exists';
+  const row = new Array(values[0].length).fill('');
+  row[C.activity] = a.activityId;
+  row[C.name] = a.name;
+  if (C.origin >= 0) row[C.origin] = a.origin || 'Manual';
+  if (C.date >= 0) row[C.date] = a.when || new Date();
+  sh.appendRow(row);
+  return 'added';
 }
 
 /* ------------------------------------------------------------------ */
@@ -712,12 +800,14 @@ function onDonationEdit(e) {
 function setup() {
   const web = web_();
   const folder = receiptsFolder_(web);
+  const base = base_(readConfig_(web));
+  const triggers = { onDonationEdit: web, onRegistrationEdit: web, onBaseEdit: base };
   ScriptApp.getProjectTriggers()
-    .filter(t => t.getHandlerFunction() === 'onDonationEdit')
+    .filter(t => t.getHandlerFunction() in triggers)
     .forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('onDonationEdit').forSpreadsheet(web).onEdit().create();
+  Object.keys(triggers).forEach(fn => ScriptApp.newTrigger(fn).forSpreadsheet(triggers[fn]).onEdit().create());
   console.log('Carpeta de comprobantes: ' + folder.getUrl());
-  console.log('Activador de donaciones instalado.');
+  console.log('Activadores instalados: ' + Object.keys(triggers).join(', ') + '.');
   console.log(JSON.stringify(buildSite_(), null, 2));
 }
 

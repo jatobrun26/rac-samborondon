@@ -70,3 +70,80 @@ test('member skipped', () => {
   assert.strictEqual(res.status, 'member');
   assert.strictEqual(b.sheets.Aspirantes.rows.length, 1);
 });
+
+/* ---------------- Task 2 ---------------- */
+const { mkEdit } = require('./harness');
+
+const AT_HEADERS = ['ID actividad', 'Nombre', 'Origen', 'Fecha de registro'];
+const INS_HEADERS = ['Fecha de registro', 'ID actividad', 'Actividad', 'Nombre', 'Correo', 'Teléfono', 'Asistió', 'Notas'];
+const isToday = v => v instanceof Date && Math.abs(Date.now() - v.getTime()) < 60000;
+
+function world(applicantRows, inscriptionRows = []) {
+  const b = mkBook({
+    Aspirantes: mkSheet('Aspirantes', [AP_HEADERS, ...applicantRows]),
+    Socios: mkSheet('Socios', [['Nombre', 'Cargo', 'Correo']]),
+    Asistencia: mkSheet('Asistencia', [AT_HEADERS]),
+    Actividades: mkSheet('Actividades', [['ID']]),
+  });
+  const w = mkBook({ Inscripciones: mkSheet('Inscripciones', [INS_HEADERS, ...inscriptionRows]) });
+  const g = load({ SpreadsheetApp: { openById: () => b, getActiveSpreadsheet: () => w } });
+  return { b, w, g };
+}
+
+test('onBaseEdit contact stamp', () => {
+  const { b, g } = world([row({ Nombre: 'A' }), row({ Nombre: 'B', Contacto: 'Mensaje preliminar enviado' })]);
+  g.onBaseEdit(mkEdit(b, 'Aspirantes', 3, H('Contacto') + 1));
+  const r = b.sheets.Aspirantes.rows;
+  assert.ok(isToday(r[2][H('Último cambio de contacto')]));
+  assert.strictEqual(r[1][H('Último cambio de contacto')], '');
+});
+
+test('onBaseEdit stage stamps once', () => {
+  const old = new Date(2026, 0, 1);
+  const { b, g } = world([row({ Nombre: 'A', Etapa: 'Aspirante' }), row({ Nombre: 'B', Etapa: 'Aspirante', 'Fecha como aspirante': old }), row({ Nombre: 'C', Etapa: 'Socio/a' })]);
+  g.onBaseEdit(mkEdit(b, 'Aspirantes', 2, H('Etapa') + 1, 3, 1));
+  const r = b.sheets.Aspirantes.rows;
+  assert.ok(isToday(r[1][H('Fecha como aspirante')]));
+  assert.strictEqual(r[2][H('Fecha como aspirante')], old);
+  assert.ok(isToday(r[3][H('Fecha como socio/a')]));
+  assert.strictEqual(r[3][H('Fecha como aspirante')], '');
+});
+
+test('onBaseEdit multi-row', () => {
+  const { b, g } = world([1, 2, 3].map(i => row({ Nombre: 'P' + i, Contacto: 'Respondió' })));
+  g.onBaseEdit(mkEdit(b, 'Aspirantes', 2, H('Contacto') + 1, 3, 1));
+  b.sheets.Aspirantes.rows.slice(1).forEach(r => assert.ok(isToday(r[H('Último cambio de contacto')])));
+});
+
+test('onBaseEdit other sheet ignored', () => {
+  const { b, g } = world([row({ Nombre: 'A', Contacto: 'Respondió' })]);
+  const before = JSON.stringify(b.sheets);
+  g.onBaseEdit(mkEdit(b, 'Actividades', 2, H('Contacto') + 1));
+  assert.strictEqual(JSON.stringify(b.sheets), before);
+});
+
+test('registration attended', () => {
+  const { b, w, g } = world(
+    [row({ Nombre: 'Leonardo Guerrero', Correo: 'leo@x.com', Teléfono: '0983313774' })],
+    [[new Date(), 'ACT-2026-12-02', 'Chocolate', 'Leo G.', 'otro@x.com', '983313774', 'Sí', '']]);
+  g.onRegistrationEdit(mkEdit(w, 'Inscripciones', 2, 7));
+  const at = b.sheets.Asistencia.rows;
+  assert.strictEqual(at.length, 2);
+  assert.deepStrictEqual(Array.from(at[1].slice(0, 3)), ['ACT-2026-12-02', 'Leonardo Guerrero', 'Web']);
+  assert.ok(isToday(at[1][3]));
+});
+
+test('registration no duplicate', () => {
+  const { b, w, g } = world(
+    [row({ Nombre: 'Leo', Correo: 'leo@x.com' })],
+    [[new Date(), 'ACT-1', 'X', 'Leo', 'leo@x.com', '', 'Sí', '']]);
+  g.onRegistrationEdit(mkEdit(w, 'Inscripciones', 2, 7));
+  g.onRegistrationEdit(mkEdit(w, 'Inscripciones', 2, 7));
+  assert.strictEqual(b.sheets.Asistencia.rows.length, 2);
+});
+
+test('registration unknown person', () => {
+  const { b, w, g } = world([], [[new Date(), 'ACT-1', 'X', 'Nadie', 'nadie@x.com', '', 'Sí', '']]);
+  g.onRegistrationEdit(mkEdit(w, 'Inscripciones', 2, 7));
+  assert.strictEqual(b.sheets.Asistencia.rows.length, 1);
+});
