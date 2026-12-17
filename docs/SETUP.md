@@ -162,6 +162,7 @@ Etapa, el Contacto ni el Responsable**: eso lo llevas tú. Los socios (correo en
 | Columna | Quién la llena | Para qué |
 |---|---|---|
 | **Etapa** | tú | *Voluntario/a* → *Aspirante* → *Socio/a*, o *No continuó*. *Posible aliado*: mayor de 40, no sigue el proceso pero puede ayudar como aliado por su experiencia. La **Edad** mayor de 40 se pinta de naranja. |
+| **Cédula** | script | La cédula que escribe la persona en el formulario de contacto (solo si quiere unirse o ser voluntaria). **Debes crear esta columna** con ese nombre exacto en Aspirantes; si no existe, la cédula no se guarda. Se guarda como texto para no perder el cero inicial. |
 | **Contacto** | tú | *Por contactar* → *Mensaje preliminar enviado* → *Respondió*, o *Sin respuesta* (te rendiste; sale de la lista). |
 | **En el grupo** | tú | Casilla: ya está en el grupo de WhatsApp. |
 | **Presentó proyecto** | tú | Casilla: el aspirante ya presentó su proyecto. |

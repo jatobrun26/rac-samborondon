@@ -42,7 +42,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
-<link rel="stylesheet" href="assets/styles.css?v=11">
+<link rel="stylesheet" href="assets/styles.css?v=14">
 <script>
   // Tema e idioma antes de pintar, para evitar parpadeo.
   (function () {
@@ -308,8 +308,9 @@
         <div class="row2">
           <label class="field"><span><span data-i18n="form.phone">Teléfono / WhatsApp</span> <small data-i18n="form.optional">opcional</small></span><input name="phone" type="tel" autocomplete="tel" maxlength="40"></label>
           <div class="row2 join-only">
-            <label class="field"><span data-i18n="contact.age">Edad</span><input name="age" type="number" inputmode="numeric" min="20" max="32"></label>
-            <label class="field"><span data-i18n="contact.instagram">Instagram</span><input name="instagram" maxlength="60" placeholder="@"></label>
+            <label class="field"><span data-i18n="contact.cedula">Cédula</span><input name="cedula" inputmode="numeric" autocomplete="off" maxlength="10" required></label>
+            <label class="field"><span data-i18n="contact.age">Edad</span><input name="age" type="number" inputmode="numeric" min="20" max="32" required></label>
+            <label class="field"><span><span data-i18n="contact.instagram">Instagram</span> <small data-i18n="form.optional">opcional</small></span><input name="instagram" maxlength="60" placeholder="@"></label>
           </div>
         </div>
         <label class="field"><span data-i18n="contact.message">Mensaje</span><textarea name="message" rows="4" required maxlength="3000"></textarea></label>
@@ -387,10 +388,10 @@
   </form>
 </dialog>
 
-<script src="assets/config.js?v=11"></script>
-<script src="assets/i18n.js?v=11"></script>
-<script src="assets/demo-data.js?v=11"></script>
-<script src="assets/site.js?v=11"></script>
-<script src="assets/app.js?v=11"></script>
+<script src="assets/config.js?v=14"></script>
+<script src="assets/i18n.js?v=14"></script>
+<script src="assets/demo-data.js?v=14"></script>
+<script src="assets/site.js?v=14"></script>
+<script src="assets/app.js?v=14"></script>
 </body>
 </html>

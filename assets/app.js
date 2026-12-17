@@ -242,8 +242,13 @@
   function validate(form, extra) {
     let ok = true;
     $$('[required]', form).forEach(inp => {
+      // Campos de un bloque oculto (p. ej. cédula y edad cuando el motivo no es unirse) no cuentan.
+      if (inp.closest('.join-only') && !inp.closest('.join-only').offsetParent) return;
       const field = inp.closest('.field');
-      const bad = inp.type === 'file' ? !inp.files.length : !inp.value.trim() || !inp.checkValidity();
+      // El rango de la edad (min/max) tiene su propio mensaje en ageError(); aquí solo cuenta si está vacío.
+      const v = inp.validity;
+      const rangeOnly = inp.name === 'age' && (v.rangeUnderflow || v.rangeOverflow) && !v.valueMissing && !v.badInput;
+      const bad = inp.type === 'file' ? !inp.files.length : !inp.value.trim() || (!inp.checkValidity() && !rangeOnly);
       field && field.classList.toggle('invalid', bad);
       if (bad) ok = false;
     });
@@ -362,6 +367,18 @@
   // Edad: opcional, pero si se escribe debe estar entre el min y el max del campo (en index.html).
   const ageInput = contactForm.querySelector('input[name="age"]');
   ageInput.addEventListener('input', () => ageInput.closest('.field').classList.remove('invalid'));
+  // Cédula ecuatoriana: 10 dígitos, provincia 01-24 o 30, tercer dígito < 6 y dígito verificador.
+  const cedulaInput = contactForm.querySelector('input[name="cedula"]');
+  cedulaInput.addEventListener('input', () => cedulaInput.closest('.field').classList.remove('invalid'));
+  function cedulaOk(v) {
+    if (!/^\d{10}$/.test(v)) return false;
+    const prov = Number(v.slice(0, 2));
+    if (!((prov >= 1 && prov <= 24) || prov === 30) || Number(v[2]) > 5) return false;
+    let sum = 0;
+    for (let i = 0; i < 9; i++) { let d = Number(v[i]) * (i % 2 === 0 ? 2 : 1); if (d > 9) d -= 9; sum += d; }
+    return (10 - (sum % 10)) % 10 === Number(v[9]);
+  }
+  const askedJoin = () => !!cedulaInput.closest('.join-only').offsetParent;
   function ageError() {
     const raw = ageInput.value.trim();
     if (!raw) return '';
@@ -373,9 +390,13 @@
   }
   contactForm.addEventListener('submit', e => {
     e.preventDefault();
-    const ageMsg = ageError();
+    if (!validate(contactForm)) { setMsg(contactForm, 'err', t('form.required')); return; }
+    const ageMsg = askedJoin() ? ageError() : '';
     ageInput.closest('.field').classList.toggle('invalid', !!ageMsg);
     if (ageMsg) { setMsg(contactForm, 'err', ageMsg); return; }
+    const cedulaBad = askedJoin() && cedulaInput.value.trim() !== '' && !cedulaOk(cedulaInput.value.trim());
+    cedulaInput.closest('.field').classList.toggle('invalid', cedulaBad);
+    if (cedulaBad) { setMsg(contactForm, 'err', t('err.cedula')); return; }
     submitWith(contactForm, () => ({ action: 'contact', ...formData(contactForm) }), () => {
       contactForm.reset();
       syncReason();

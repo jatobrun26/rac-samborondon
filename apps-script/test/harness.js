@@ -88,7 +88,7 @@ function Utilities_format(d) {
   return `${p(x.getDate())}/${p(x.getMonth() + 1)}/${x.getFullYear()}`;
 }
 
-const AP_HEADERS = ['Fecha de contacto', 'Nombre', 'Edad', 'Teléfono', 'Instagram', 'Correo',
+const AP_HEADERS = ['Fecha de contacto', 'Nombre', 'Cédula', 'Edad', 'Teléfono', 'Instagram', 'Correo',
   'Cómo nos conoció', 'Actividades inscritas (web)', 'Etapa', 'Contacto', 'En el grupo',
   'Responsable de seguimiento', 'Presentó proyecto', 'Fecha de ejecución del proyecto', 'Notas', 'Último cambio de contacto',
   'Fecha como aspirante', 'Fecha como socio/a'];

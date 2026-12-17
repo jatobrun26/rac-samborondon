@@ -33,30 +33,45 @@ Reglas:
 Datos que hoy aparecen en el FAQ y hay que actualizar si cambian: edad mínima de
 socio (**20 años**), cuota (**20 dólares mensuales**), reuniones solo para socios.
 
-## Edad en el formulario de contacto
+## Formulario de contacto: nombre, cédula y edad
 
-El campo **Edad** del formulario de contacto es opcional, pero si se llena debe estar
-entre **20 y 32 años**. Si no, el formulario no se envía y muestra un mensaje
-("eres menor de la edad mínima" o "superaste el límite de edad").
+Cuando el motivo es **"Quiero ser parte del club"** o **"Quiero ser voluntario/a"**,
+el formulario pide y exige:
+
+- **Nombre completo** (siempre obligatorio, en cualquier motivo).
+- **Cédula**: 10 números de una cédula ecuatoriana válida (se revisa el dígito
+  verificador). Si no es válida muestra "La cédula no es válida…".
+- **Edad**: entre **20 y 32 años**. Fuera de ese rango no se envía y muestra
+  "Aún no tienes la edad mínima…" o "Superaste el límite de edad…".
+
+Con los motivos "Alianza o patrocinio" y "Otro" esos dos campos no aparecen ni se
+piden. Instagram sigue siendo opcional.
 
 Dónde se cambia:
-- **Los límites:** `index.html`, busca `name="age"` y cambia `min` y `max`.
-  El código lee esos dos valores, no hay que tocar nada más para el rango.
-  ```html
-  <input name="age" type="number" inputmode="numeric" min="20" max="32">
-  ```
-- **Los mensajes:** `assets/i18n.js`, claves `err.age_min`, `err.age_max` y
-  `err.age_invalid` (español e inglés). `{min}` y `{max}` se reemplazan solos.
-- **La lógica:** `assets/app.js`, función `ageError()`.
+- **Los límites de edad:** `index.html`, busca `name="age"` y cambia `min` y `max`.
+  El código del navegador lee esos valores. Además, el servidor tiene los mismos
+  límites en `apps-script/Code.gs` (`AGE_MIN` y `AGE_MAX`): cámbialos también y
+  vuelve a implementar el Apps Script (Implementar → Administrar implementaciones →
+  nueva versión).
+- **Los mensajes:** `assets/i18n.js`, claves `err.age_min`, `err.age_max`,
+  `err.age_invalid` y `err.cedula` (español e inglés). `{min}` y `{max}` se
+  reemplazan solos.
+- **La lógica del navegador:** `assets/app.js`, funciones `ageError()` y `cedulaOk()`.
+- **La validación del servidor:** `apps-script/Code.gs`, funciones `contact_()` y
+  `cedulaOk_()`. Rechaza el mensaje si falta la cédula o la edad, o si no cumplen.
 - **El FAQ:** si cambias el rango, actualiza la respuesta "¿Quién puede unirse?" en
   `scripts/faq.py` y corre `python3 scripts/faq.py`.
 
+La cédula se guarda solo en la hoja **Aspirantes**, en la columna **Cédula** (ver
+`SETUP.md`). No se guarda en la hoja de Mensajes ni va en el correo de aviso.
+Cuenta como dato personal: limita quién puede ver esa hoja.
+
+Una cédula extranjera o pasaporte no pasa la validación. Si el club necesita
+aceptarlos, hay que flexibilizar `cedulaOk()` y `cedulaOk_()`.
+
 Ten en cuenta:
-- La validación es solo del navegador. `apps-script/Code.gs` no la comprueba y
-  guarda la edad tal cual llega.
-- El mismo formulario lo usan también quienes quieren ser voluntarios o proponer
-  una alianza. Si su edad está fuera de 20–32, deben dejar el campo vacío para poder
-  escribir. Si prefieres que el campo solo aparezca cuando el motivo sea
-  "Quiero ser parte del club", hay que ocultarlo según el motivo elegido.
+- Cambiar el Apps Script exige crear una **nueva versión de la implementación**; si
+  no, la web sigue hablando con la versión anterior.
 - En la hoja de Aspirantes, la **Edad mayor de 40** se pinta de naranja y se usa
-  para la etapa *Posible aliado* (ver `SETUP.md`). Eso no depende del formulario.
+  para la etapa *Posible aliado* (ver `SETUP.md`). Con el límite de 32 del
+  formulario, esas edades solo llegarán si alguien las escribe a mano en la hoja.

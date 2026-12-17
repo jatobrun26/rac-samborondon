@@ -457,6 +457,12 @@ function contact_(b) {
   const reason = REASONS[b.reason] || REASONS.other;
   const message = clean_(b.message, 3000, true);
   if (!name || !isEmail_(email) || !message) return { ok: false, error: 'invalid' };
+  // Quien quiere unirse o ser voluntario debe dar edad (20-32) y cédula válida.
+  const cedula = String(b.cedula || '').replace(/\D/g, '');
+  if (TO_APPLICANTS[b.reason]) {
+    const n = Number(b.age);
+    if (!Number.isInteger(n) || n < AGE_MIN || n > AGE_MAX || !cedulaOk_(cedula)) return { ok: false, error: 'invalid' };
+  }
 
   const web = web_();
   const config = readConfig_(web);
@@ -466,7 +472,7 @@ function contact_(b) {
     if (lock.tryLock(15000)) {
       try {
         ap = applicantSafe_(config, {
-          name, email, phone, instagram, age: b.age,
+          name, email, phone, instagram, age: b.age, cedula,
           note: `Web · ${reason}: ${message}`,
         });
       } finally {
@@ -497,6 +503,7 @@ function contact_(b) {
 const AP = {
   date: 'Fecha de contacto',
   name: 'Nombre',
+  cedula: 'Cédula',
   age: 'Edad',
   phone: 'Teléfono',
   instagram: 'Instagram',
@@ -519,6 +526,26 @@ const CONTACT = { pending: 'Por contactar', sent: 'Mensaje preliminar enviado', 
 
 // Motivos de contacto que pasan a Aspirantes (todos entran como Voluntario/a).
 const TO_APPLICANTS = { join: true, volunteer: true };
+
+// Edad permitida en el formulario de contacto para join/volunteer (igual que min/max de index.html).
+const AGE_MIN = 20;
+const AGE_MAX = 32;
+
+/** Cédula ecuatoriana: 10 dígitos, provincia 01-24 o 30, tercer dígito < 6 y dígito verificador (módulo 10). */
+function cedulaOk_(v) {
+  const c = String(v == null ? '' : v).replace(/\D/g, '');
+  if (!/^\d{10}$/.test(c)) return false;
+  const prov = Number(c.slice(0, 2));
+  if (!((prov >= 1 && prov <= 24) || prov === 30)) return false;
+  if (Number(c[2]) > 5) return false;
+  let sum = 0;
+  for (let i = 0; i < 9; i++) {
+    let d = Number(c[i]) * (i % 2 === 0 ? 2 : 1);
+    if (d > 9) d -= 9;
+    sum += d;
+  }
+  return (10 - (sum % 10)) % 10 === Number(c[9]);
+}
 
 /** { clave: índice de columna (desde 0) o -1 } según los encabezados exactos de la fila 1. */
 function headerIndex_(sheet, names) {
@@ -585,6 +612,8 @@ function upsertApplicant_(base, p, when) {
   const email = String(p.email || '').trim().toLowerCase();
   const age = Number(p.age) > 0 && Number(p.age) < 100 ? Number(p.age) : '';
   const ig = p.instagram ? '@' + String(p.instagram).replace(/^'?@*/, '') : '';
+  // Con apóstrofe inicial la hoja lo guarda como texto y no pierde el cero de adelante.
+  const cedulaText = /^\d{10}$/.test(String(p.cedula || '')) ? "'" + p.cedula : '';
 
   if (email && isMemberEmail_(base, email)) return { status: 'member' };
 
@@ -599,6 +628,7 @@ function upsertApplicant_(base, p, when) {
     const set = (i, v) => { if (i >= 0) row[i] = escape_(v); };
     set(C.date, when || new Date());
     set(C.name, p.name);
+    set(C.cedula, cedulaText);
     set(C.age, age);
     set(C.phone, p.phone || '');
     set(C.instagram, ig);
@@ -617,6 +647,7 @@ function upsertApplicant_(base, p, when) {
   const fill = (i, v) => {
     if (i >= 0 && v !== '' && v != null && String(cur[i]).trim() === '') sh.getRange(rowNum, i + 1).setValue(escape_(v));
   };
+  fill(C.cedula, cedulaText);
   fill(C.age, age);
   fill(C.phone, p.phone || '');
   fill(C.instagram, ig);

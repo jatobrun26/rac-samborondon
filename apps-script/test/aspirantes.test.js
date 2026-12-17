@@ -324,3 +324,41 @@ test('notify without a link stays plain text', () => {
   g.notify_({ 'Correo para avisos': 'club@x.com' }, 'Hola', 'Texto');
   assert.strictEqual(sent[0].opts.htmlBody, undefined);
 });
+
+/* ---------------- Cédula y edad del formulario de contacto ---------------- */
+
+test('cedulaOk_ accepts a valid Ecuadorian cédula and rejects bad ones', () => {
+  assert.strictEqual(gs.cedulaOk_('0926687856'), true);
+  assert.strictEqual(gs.cedulaOk_('092668785-6'), true);   // guion se ignora
+  assert.strictEqual(gs.cedulaOk_('0926687857'), false);   // dígito verificador
+  assert.strictEqual(gs.cedulaOk_('092668785'), false);    // 9 dígitos
+  assert.strictEqual(gs.cedulaOk_('9926687856'), false);   // provincia inexistente
+  assert.strictEqual(gs.cedulaOk_(''), false);
+});
+
+test('new applicant stores cédula as text and keeps the leading zero', () => {
+  const b = base();
+  gs.upsertApplicant_(b, { name: 'Ana', email: 'ana@x.com', cedula: '0926687856', age: 25 });
+  assert.strictEqual(b.sheets.Aspirantes.rows[1][H('Cédula')], "'0926687856");
+  assert.strictEqual(b.sheets.Aspirantes.rows[1][H('Edad')], 25);
+});
+
+test('cédula is ignored when it is not 10 digits, and never overwrites an existing one', () => {
+  const b = base([row({ Nombre: 'Luis', Correo: 'luis@x.com', 'Cédula': '0926687856' })]);
+  gs.upsertApplicant_(b, { name: 'Luis', email: 'luis@x.com', cedula: '1710034065' });
+  assert.strictEqual(b.sheets.Aspirantes.rows[1][H('Cédula')], '0926687856');
+  const b2 = base();
+  gs.upsertApplicant_(b2, { name: 'Eva', email: 'eva@x.com', cedula: '12345' });
+  assert.strictEqual(b2.sheets.Aspirantes.rows[1][H('Cédula')], '');
+});
+
+test('contact_ rejects join/volunteer without a valid age or cédula, before touching any sheet', () => {
+  const ok = { name: 'Ana', email: 'ana@x.com', message: 'hola', reason: 'join', age: 25, cedula: '0926687856' };
+  const bad = patch => gs.contact_(Object.assign({}, ok, patch));
+  assert.strictEqual(bad({ age: 19 }).error, 'invalid');
+  assert.strictEqual(bad({ age: 33 }).error, 'invalid');
+  assert.strictEqual(bad({ age: '' }).error, 'invalid');
+  assert.strictEqual(bad({ cedula: '' }).error, 'invalid');
+  assert.strictEqual(bad({ cedula: '0926687857' }).error, 'invalid');
+  assert.strictEqual(bad({ reason: 'volunteer', age: 40 }).error, 'invalid');
+});
