@@ -208,6 +208,23 @@ Los 7, 6 y 30 son las celdas amarillas: cámbialos cuando quieras. Para sacar a
 alguien de la lista, actualiza su fila en Aspirantes (cambia Contacto, marca el
 grupo, etc.). No aparecen *Socio/a*, *No continuó* ni *Sin respuesta*.
 
+#### El botón *Escribir*
+
+- **Motivo 1 (nuevo):** abre una página del club que cambia su *Contacto* a
+  *Mensaje preliminar enviado* (con la fecha) y luego abre WhatsApp con el mensaje de
+  bienvenida ya escrito. Si el navegador no salta solo, toca **Abrir WhatsApp**.
+- **Motivo 3 (no responde):** igual, pero no cambia *Contacto*: solo reinicia la
+  cuenta de días, porque le volviste a escribir.
+- **Otros motivos:** abren WhatsApp directo, sin cambiar nada.
+- **Mensaje de bienvenida:** celda amarilla grande arriba a la derecha. `{nombre}` se
+  reemplaza por nombre y apellido (con 4 palabras usa la 1.ª y la 3.ª).
+- **Clave de los enlaces (H4):** la página solo cambia algo si el enlace trae esta
+  clave. Si se filtra, pon otra cualquiera en H4: los botones se actualizan solos.
+- Nunca baja un *Contacto* que ya avanzó (si ya dice *Respondió*, no lo toca). Si
+  abriste el enlace pero no enviaste, regrésalo a *Por contactar* a mano.
+- Usa la URL de la aplicación web que está dentro de la fórmula de A19. Si algún día
+  cambia esa URL, hay que cambiarla también ahí.
+
 ### Pasar a quienes llegaron antes (una sola vez)
 
 En el editor de Apps Script elige **`backfillApplicants`** y pulsa **Ejecutar**.

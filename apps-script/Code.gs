@@ -15,6 +15,7 @@
  *
  * Endpoints:
  *  - GET  ?action=site         → actividades, logros, aliados, directiva, cifras y datos bancarios
+ *  - GET  ?action=wa&k=…       → botón "Escribir" de Seguimiento: marca el contacto y abre WhatsApp
  *  - POST {action:"register"}  → inscripción con control de cupos (+ Aspirantes)
  *  - POST {action:"donate"}    → intención de donación + comprobante a Google Drive
  *  - POST {action:"contact"}   → mensaje (+ Aspirantes si quiere unirse o ser voluntario/a)
@@ -57,6 +58,7 @@ const CACHE_SECONDS = 60;
 /* ------------------------------------------------------------------ */
 
 function doGet(e) {
+  if (e && e.parameter && e.parameter.action === 'wa') return waClick_(e.parameter);
   try {
     const cache = CacheService.getScriptCache();
     const hit = cache.get(CACHE_KEY);
@@ -794,6 +796,75 @@ function addAttendance_(base, a) {
   if (C.date >= 0) row[C.date] = a.when || new Date();
   sh.appendRow(row);
   return 'added';
+}
+
+/* ------------------------------------------------------------------ */
+/* Botón "Escribir" de Seguimiento → marca el contacto y abre WhatsApp  */
+/* ------------------------------------------------------------------ */
+
+// Celdas de la pestaña Seguimiento (Base): plantilla del mensaje y clave de los enlaces.
+const SEG = { sheet: 'Seguimiento', templateRow: 4, templateCol: 4, keyRow: 4, keyCol: 8 };
+
+/**
+ * p = { k: clave, m: 'new' | 'again', e: correo, t: 9 dígitos del celular, n: nombre del saludo }
+ *  - new:   Contacto "Por contactar" (o vacío) → "Mensaje preliminar enviado"; abre WhatsApp con la plantilla.
+ *  - again: no cambia Contacto; reinicia "Último cambio de contacto"; abre WhatsApp sin texto.
+ * Nunca baja un Contacto que ya avanzó (Respondió, etc.).
+ */
+function waClick_(p) {
+  const page = (title, body) => HtmlService.createHtmlOutput(
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<div style="font:16px system-ui,sans-serif;max-width:420px;margin:40px auto;text-align:center">' +
+    `<h2 style="color:#D41367">${html_(title)}</h2>${body}</div>`).setTitle('Rotaract · WhatsApp');
+
+  const phone = String(p.t || '');
+  if (!/^\d{9}$/.test(phone)) return page('Enlace no válido', '');
+  const base = base_(readConfig_(web_()));
+  const seg = base.getSheetByName(SEG.sheet);
+  const key = seg ? String(seg.getRange(SEG.keyRow, SEG.keyCol).getValue()).trim() : '';
+  if (!key || String(p.k || '') !== key) return page('Enlace no válido', '');
+
+  const name = String(p.n || '').slice(0, 80);
+  let note = '';
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const hit = findApplicant_(base, { email: p.e, phone });
+    if (!hit) {
+      note = 'No encontré a la persona en Aspirantes: actualízala a mano.';
+    } else {
+      const sh = base.getSheetByName(BASE.applicants);
+      const C = headerIndex_(sh, AP);
+      const contact = C.contact >= 0 ? String(sh.getRange(hit.row, C.contact + 1).getValue()).trim() : '';
+      const stamp = () => { if (C.contactChanged >= 0) sh.getRange(hit.row, C.contactChanged + 1).setValue(new Date()); };
+      if (p.m === 'new' && (contact === '' || contact === CONTACT.pending)) {
+        sh.getRange(hit.row, C.contact + 1).setValue(CONTACT.sent);
+        stamp();
+        note = `${hit.name}: marcado como "${CONTACT.sent}".`;
+      } else if (p.m === 'again' && contact === CONTACT.sent) {
+        stamp();
+        note = `${hit.name}: se reinició la cuenta de días sin respuesta.`;
+      } else {
+        note = `${hit.name}: no cambié nada (Contacto ya es "${contact}").`;
+      }
+    }
+  } finally {
+    lock.releaseLock();
+  }
+
+  let url = 'https://api.whatsapp.com/send?phone=593' + phone;
+  if (p.m === 'new' && seg) {
+    const tpl = String(seg.getRange(SEG.templateRow, SEG.templateCol).getValue());
+    url += '&text=' + encodeURIComponent(tpl.split('{nombre}').join(name));
+  }
+  return page('✓ Listo',
+    `<p>${html_(note)}</p>` +
+    `<p><a href="${html_(url)}" target="_top" style="display:inline-block;padding:14px 22px;border-radius:999px;background:#25D366;color:#fff;text-decoration:none;font-weight:600">Abrir WhatsApp</a></p>` +
+    `<script>try{window.top.location.href=${JSON.stringify(url).replace(/</g, '\\u003c')}}catch(e){}</script>`);
+}
+
+function html_(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 /* ------------------------------------------------------------------ */

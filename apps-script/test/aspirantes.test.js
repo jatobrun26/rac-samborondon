@@ -214,3 +214,62 @@ test('new row leaves computed columns at the end untouched', () => {
   assert.strictEqual(r[1], 'Beto');
   assert.strictEqual(r[head.length - 2], 'calc2');
 });
+
+/* ---------------- Clic en "Escribir" marca el contacto ---------------- */
+
+function waWorld(applicantRows) {
+  const seg = [];
+  for (let i = 0; i < 5; i++) seg.push(new Array(8).fill(''));
+  seg[3][3] = '¡Hola {nombre}! 👋 Soy Jamil.';
+  seg[3][7] = 'clave123';
+  const b = mkBook({
+    Aspirantes: mkSheet('Aspirantes', [AP_HEADERS, ...applicantRows]),
+    Socios: mkSheet('Socios', [['Nombre', 'Cargo', 'Correo']]),
+    Seguimiento: mkSheet('Seguimiento', seg),
+  });
+  const w = mkBook({});
+  const g = load({
+    SpreadsheetApp: { openById: () => b, getActiveSpreadsheet: () => w },
+    LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) },
+    HtmlService: { createHtmlOutput: html => ({ html, setTitle() { return this; }, addMetaTag() { return this; } }) },
+  });
+  return { b, g };
+}
+
+test('wa click marks first message sent and opens WhatsApp with template', () => {
+  const { b, g } = waWorld([row({ Nombre: 'Ana Pérez', Correo: 'ana@x.com', Teléfono: '0991112223', Contacto: 'Por contactar' })]);
+  const out = g.doGet({ parameter: { action: 'wa', k: 'clave123', m: 'new', e: 'ana@x.com', t: '991112223', n: 'Ana Pérez' } });
+  const r = b.sheets.Aspirantes.rows[1];
+  assert.strictEqual(r[H('Contacto')], 'Mensaje preliminar enviado');
+  assert.ok(isToday(r[H('Último cambio de contacto')]));
+  assert.ok(out.html.includes('https://api.whatsapp.com/send?phone=593991112223&amp;text=' + encodeURIComponent('¡Hola Ana Pérez! 👋 Soy Jamil.')));
+});
+
+test('wa click with wrong key changes nothing', () => {
+  const { b, g } = waWorld([row({ Nombre: 'Ana', Correo: 'ana@x.com', Contacto: 'Por contactar' })]);
+  const out = g.doGet({ parameter: { action: 'wa', k: 'mala', m: 'new', e: 'ana@x.com', t: '991112223', n: 'Ana' } });
+  assert.strictEqual(b.sheets.Aspirantes.rows[1][H('Contacto')], 'Por contactar');
+  assert.ok(!out.html.includes('api.whatsapp.com'));
+});
+
+test('wa click again restarts the days without changing Contacto', () => {
+  const { b, g } = waWorld([row({ Nombre: 'Ana', Correo: 'ana@x.com', Contacto: 'Mensaje preliminar enviado', 'Último cambio de contacto': new Date(2026, 0, 1) })]);
+  const out = g.doGet({ parameter: { action: 'wa', k: 'clave123', m: 'again', e: 'ana@x.com', t: '991112223', n: 'Ana' } });
+  const r = b.sheets.Aspirantes.rows[1];
+  assert.strictEqual(r[H('Contacto')], 'Mensaje preliminar enviado');
+  assert.ok(isToday(r[H('Último cambio de contacto')]));
+  assert.ok(out.html.includes('https://api.whatsapp.com/send?phone=593991112223"'));
+});
+
+test('wa click never downgrades a later Contacto', () => {
+  const { b, g } = waWorld([row({ Nombre: 'Ana', Correo: 'ana@x.com', Contacto: 'Respondió' })]);
+  g.doGet({ parameter: { action: 'wa', k: 'clave123', m: 'new', e: 'ana@x.com', t: '991112223', n: 'Ana' } });
+  assert.strictEqual(b.sheets.Aspirantes.rows[1][H('Contacto')], 'Respondió');
+});
+
+test('wa click rejects a bad phone', () => {
+  const { b, g } = waWorld([row({ Nombre: 'Ana', Correo: 'ana@x.com', Contacto: 'Por contactar' })]);
+  const out = g.doGet({ parameter: { action: 'wa', k: 'clave123', m: 'new', e: 'ana@x.com', t: '12"><script>', n: 'Ana' } });
+  assert.strictEqual(b.sheets.Aspirantes.rows[1][H('Contacto')], 'Por contactar');
+  assert.ok(!out.html.includes('<script>alert') && !out.html.includes('12"><script>'));
+});
