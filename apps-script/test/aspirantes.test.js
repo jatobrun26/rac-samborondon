@@ -198,3 +198,19 @@ test('phone matches when the stored row has no email', () => {
   assert.ok(hit);
   assert.strictEqual(hit.row, 2);
 });
+
+/* ---------------- Columnas calculadas al final ---------------- */
+
+test('new row leaves computed columns at the end untouched', () => {
+  const head = [...AP_HEADERS, 'Actividades asistidas', 'Última actividad'];
+  const spill = (i) => { const r = new Array(head.length).fill(''); r[head.length - 2] = 'calc' + i; return r; };
+  const b = mkBook({
+    Aspirantes: mkSheet('Aspirantes', [head, (() => { const r = spill(1); r[1] = 'Ana'; return r; })(), spill(2), spill(3)]),
+    Socios: mkSheet('Socios', [['Nombre', 'Cargo', 'Correo']]),
+  });
+  const res = gs.upsertApplicant_(b, { name: 'Beto', email: 'beto@x.com', note: 'n' });
+  assert.strictEqual(res.row, 3);
+  const r = b.sheets.Aspirantes.rows[2];
+  assert.strictEqual(r[1], 'Beto');
+  assert.strictEqual(r[head.length - 2], 'calc2');
+});

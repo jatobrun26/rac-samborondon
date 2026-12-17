@@ -164,12 +164,16 @@ Etapa, el Contacto ni el Responsable**: eso lo llevas tú. Los socios (correo en
 | **Etapa** | tú | *Voluntario/a* → *Aspirante* → *Socio/a*, o *No continuó*. |
 | **Contacto** | tú | *Por contactar* → *Mensaje preliminar enviado* → *Respondió*, o *Sin respuesta* (te rendiste; sale de la lista). |
 | **En el grupo** | tú | Casilla: ya está en el grupo de WhatsApp. |
-| **Proyecto presentado** | tú | Fecha en que el aspirante presentó su proyecto. |
+| **Presentó proyecto** | tú | Casilla: el aspirante ya presentó su proyecto. |
+| **Fecha de ejecución del proyecto** | tú | Fecha en que se ejecutó el proyecto (vacía = aún no). |
 | Actividades inscritas (web) | script | IDs de las actividades en que se inscribió por la web. |
 | Último cambio de contacto | **sola** | Se pone la fecha cada vez que cambias *Contacto*. |
 | Fecha como aspirante / como socio/a | **sola** | Se pone la fecha la primera vez que la Etapa pasa a *Aspirante* / *Socio/a*. |
+| Actividades asistidas | **sola** | Cuántas veces aparece en *Asistencia* (0 = nunca fue). |
+| Última actividad / Fecha última actividad | **sola** | La actividad más reciente a la que asistió, según la fecha en *Actividades*. |
 
-Las columnas grises se llenan solas: no las edites. Si agregas a alguien a mano y
+Las columnas grises se llenan solas: no las edites (las tres últimas son fórmulas;
+si escribes en ellas se rompen). Si agregas a alguien a mano y
 dejas Etapa o Contacto vacíos, cuenta como *Voluntario/a* y *Por contactar*.
 
 ## Asistencia
@@ -198,7 +202,7 @@ Pestaña que se calcula sola. No se escribe nada en ella, salvo las celdas amari
 | 2 | Respondió: agregar al grupo | Contacto = *Respondió* y sin casilla *En el grupo* |
 | 3 | No responde hace N días | *Mensaje preliminar enviado* hace 7 días o más |
 | 4 | N actividades sin participar | Voluntario/a sin asistencias y 6 o más actividades *Realizadas* desde que llegó |
-| 5 | N días como aspirante sin proyecto | Aspirante hace 30 días o más y sin *Proyecto presentado* |
+| 5 | N días como aspirante sin proyecto | Aspirante hace 30 días o más y sin marcar *Presentó proyecto* |
 
 Los 7, 6 y 30 son las celdas amarillas: cámbialos cuando quieras. Para sacar a
 alguien de la lista, actualiza su fila en Aspirantes (cambia Contacto, marca el

@@ -499,7 +499,8 @@ const AP = {
   contact: 'Contacto',
   group: 'En el grupo',
   owner: 'Responsable de seguimiento',
-  project: 'Proyecto presentado',
+  project: 'Presentó proyecto',
+  projectDone: 'Fecha de ejecución del proyecto',
   notes: 'Notas',
   contactChanged: 'Último cambio de contacto',
   applicantSince: 'Fecha como aspirante',
@@ -545,15 +546,20 @@ function escape_(v) {
 
 /**
  * Escribe la fila justo debajo del último valor de la columna key (0). No usa
- * appendRow porque las casillas (FALSE) hacen que la hoja parezca llena hasta abajo.
+ * appendRow porque las casillas (FALSE) hacen que la hoja parezca llena hasta abajo,
+ * y no escribe en las columnas calculadas del final (Actividades asistidas, etc.).
  */
 function writeAfterLast_(sh, row, key) {
   const col = sh.getRange(1, key + 1, sh.getMaxRows(), 1).getValues();
   let last = 1;
   for (let i = col.length - 1; i >= 1; i--) if (String(col[i][0]).trim() !== '') { last = i + 1; break; }
   const target = last + 1;
-  if (target > sh.getMaxRows()) sh.appendRow(row);
-  else sh.getRange(target, 1, 1, row.length).setValues([row]);
+  // Solo hasta la última celda con dato: las columnas calculadas del final no se tocan.
+  let width = row.length;
+  while (width > 1 && (row[width - 1] === '' || row[width - 1] == null)) width--;
+  const cells = row.slice(0, width);
+  if (target > sh.getMaxRows()) sh.appendRow(cells);
+  else sh.getRange(target, 1, 1, width).setValues([cells]);
   return target;
 }
 

@@ -90,7 +90,7 @@ function Utilities_format(d) {
 
 const AP_HEADERS = ['Fecha de contacto', 'Nombre', 'Edad', 'Teléfono', 'Instagram', 'Correo',
   'Cómo nos conoció', 'Actividades inscritas (web)', 'Etapa', 'Contacto', 'En el grupo',
-  'Responsable de seguimiento', 'Proyecto presentado', 'Notas', 'Último cambio de contacto',
+  'Responsable de seguimiento', 'Presentó proyecto', 'Fecha de ejecución del proyecto', 'Notas', 'Último cambio de contacto',
   'Fecha como aspirante', 'Fecha como socio/a'];
 
 let failures = 0;
