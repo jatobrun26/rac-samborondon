@@ -233,7 +233,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--c
 .segmented input:checked + span { background: var(--cranberry); border-color: var(--cranberry); color: #fff; }
 .segmented input:focus-visible + span { outline: 3px solid var(--cranberry); outline-offset: 2px; }
 .join-only { display: none; }
-.form[data-reason="join"] .join-only { display: grid; }
+.form[data-reason="join"] .join-only,
+.form[data-reason="volunteer"] .join-only { display: grid; }
 .file-field { position: relative; }
 .file-field input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .file-box { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 20px; border: 1.5px dashed var(--line); border-radius: 14px; background: var(--surface); text-align: center; font-weight: 500; transition: border-color .15s; }

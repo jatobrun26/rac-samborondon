@@ -10,13 +10,14 @@
  *  - BASE (Base del club): Actividades, Socios, Aliados, Donaciones, Aspirantes.
  *
  * Base → Web: actividades, directiva (nombre y cargo) y aliados.
- * Web → Base: aspirantes (desde Mensajes) y donaciones validadas (desde Donaciones).
+ * Web → Base: aspirantes (inscripciones a actividades y mensajes de voluntarios o
+ *             para unirse, un solo registro por persona) y donaciones validadas.
  *
  * Endpoints:
  *  - GET  ?action=site         → actividades, logros, aliados, directiva, cifras y datos bancarios
- *  - POST {action:"register"}  → inscripción con control de cupos
+ *  - POST {action:"register"}  → inscripción con control de cupos (+ Aspirantes)
  *  - POST {action:"donate"}    → intención de donación + comprobante a Google Drive
- *  - POST {action:"contact"}   → mensaje (y aspirante en la Base si quiere unirse)
+ *  - POST {action:"contact"}   → mensaje (+ Aspirantes si quiere unirse o ser voluntario/a)
  *
  * Nunca envía a la web: responsables, notas, montos recaudados, correos o teléfonos.
  */
@@ -353,11 +354,17 @@ function register_(b) {
     SpreadsheetApp.flush();
     CacheService.getScriptCache().remove(CACHE_KEY);
 
+    const ap = applicantSafe_(config, {
+      name, email, phone, activityId: id,
+      note: `Inscripción web: ${act.title.es} (${id})`,
+    });
+
     const remaining = act.capacity > 0 ? act.capacity - taken.length - 1 : null;
     notify_(config,
       `Nueva inscripción: ${act.title.es}`,
       `${name} (${email}${phone ? ', ' + phone : ''}) se inscribió en "${act.title.es}".` +
       (remaining !== null ? `\nCupos restantes: ${remaining}.` : '') +
+      applicantLine_(ap) +
       `\n\nVer: ${web.getUrl()}#gid=${sh.getSheetId()}`);
     return { ok: true, remaining };
   } finally {
@@ -445,27 +452,228 @@ function contact_(b) {
 
   const web = web_();
   const config = readConfig_(web);
-  let toBase = '';
-  if (b.reason === 'join') {
-    try {
-      const ap = base_(config).getSheetByName(BASE.applicants);
-      const age = Number(b.age) > 0 && Number(b.age) < 100 ? Number(b.age) : '';
-      ap.appendRow([new Date(), name, age, phone, instagram ? '@' + instagram : '', email, 'Página web', '', 'Nuevo contacto', '', 'Mensaje desde la web: ' + message]);
-      toBase = 'Sí';
-    } catch (err) {
-      console.error('No se pudo pasar a Aspirantes: ' + err);
-      toBase = 'Error: revisar';
+  let ap = null;
+  if (TO_APPLICANTS[b.reason]) {
+    const lock = LockService.getScriptLock();
+    if (lock.tryLock(15000)) {
+      try {
+        ap = applicantSafe_(config, {
+          name, email, phone, instagram, age: b.age,
+          note: `Web · ${reason}: ${message}`,
+        });
+      } finally {
+        lock.releaseLock();
+      }
+    } else {
+      ap = { status: 'error' };
     }
   }
+  const toBase = !ap ? '' : ap.status === 'error' ? 'Error: revisar' : 'Sí';
   web.getSheetByName(WEB.messages).appendRow([new Date(), name, email, phone, reason, message, 'Nuevo', toBase]);
 
   notify_(config,
     `Nuevo mensaje en la web: ${reason}`,
     `${name} (${email}${phone ? ', ' + phone : ''}) escribió:\n\n${message}` +
-    (toBase === 'Sí' ? '\n\nSe agregó a Aspirantes en la Base del club.' : '') +
+    applicantLine_(ap) +
     `\n\nResponder a: ${email}`,
     email);
   return { ok: true };
+}
+
+/* ------------------------------------------------------------------ */
+/* Aspirantes: un solo registro por persona                            */
+/* ------------------------------------------------------------------ */
+
+// Encabezados de Aspirantes (Base). Se buscan por nombre exacto: el orden puede cambiar.
+const AP = {
+  date: 'Fecha de contacto',
+  name: 'Nombre',
+  age: 'Edad',
+  phone: 'Teléfono',
+  instagram: 'Instagram',
+  email: 'Correo',
+  source: 'Cómo nos conoció',
+  activity: 'Actividades inscritas (web)',
+  stage: 'Etapa',
+  contact: 'Contacto',
+  group: 'En el grupo',
+  owner: 'Responsable de seguimiento',
+  project: 'Proyecto presentado',
+  notes: 'Notas',
+  contactChanged: 'Último cambio de contacto',
+  applicantSince: 'Fecha como aspirante',
+  memberSince: 'Fecha como socio/a',
+};
+const STAGE = { volunteer: 'Voluntario/a', applicant: 'Aspirante', member: 'Socio/a', dropped: 'No continuó' };
+const CONTACT = { pending: 'Por contactar', sent: 'Mensaje preliminar enviado', replied: 'Respondió', noReply: 'Sin respuesta' };
+
+// Motivos de contacto que pasan a Aspirantes (todos entran como Voluntario/a).
+const TO_APPLICANTS = { join: true, volunteer: true };
+
+/** { clave: índice de columna (desde 0) o -1 } según los encabezados exactos de la fila 1. */
+function headerIndex_(sheet, names) {
+  const head = sheet.getDataRange().getValues()[0].map(h => String(h).trim().toLowerCase());
+  const out = {};
+  Object.keys(names).forEach(k => { out[k] = head.indexOf(String(names[k]).toLowerCase()); });
+  return out;
+}
+
+/** Busca a la persona en Aspirantes por correo o teléfono. Devuelve { row (desde 1), name } o null. */
+function findApplicant_(base, who) {
+  const sh = base.getSheetByName(BASE.applicants);
+  const values = sh.getDataRange().getValues();
+  const C = headerIndex_(sh, AP);
+  const email = String(who.email || '').trim().toLowerCase();
+  const phone = phoneKey_(who.phone);
+  for (let i = 1; i < values.length; i++) {
+    const row = values[i];
+    const hitEmail = email && C.email >= 0 && String(row[C.email]).trim().toLowerCase() === email;
+    const hitPhone = phone && C.phone >= 0 && phoneKey_(row[C.phone]) === phone;
+    if (hitEmail || hitPhone) return { row: i + 1, name: String(row[C.name]).trim() };
+  }
+  return null;
+}
+
+/**
+ * Agrega a la persona a Aspirantes, o si ya está (mismo correo o teléfono)
+ * completa los datos vacíos, suma la actividad y deja una nota con fecha.
+ * Fila nueva: Etapa "Voluntario/a", Contacto "Por contactar".
+ * Nunca cambia Etapa, Contacto ni Responsable de alguien que ya está: eso lo lleva el club.
+ * Los socios (correo en Socios) no se agregan.
+ * Devuelve { status: 'new' | 'updated' | 'member', row }.
+ */
+function upsertApplicant_(base, p, when) {
+  const tz = base.getSpreadsheetTimeZone();
+  const stamp = Utilities.formatDate(when || new Date(), tz, 'dd/MM/yyyy');
+  const email = String(p.email || '').trim().toLowerCase();
+  const age = Number(p.age) > 0 && Number(p.age) < 100 ? Number(p.age) : '';
+  const ig = p.instagram ? '@' + String(p.instagram).replace(/^'?@*/, '') : '';
+
+  if (email && isMemberEmail_(base, email)) return { status: 'member' };
+
+  const sh = base.getSheetByName(BASE.applicants);
+  const C = headerIndex_(sh, AP);
+  const width = sh.getDataRange().getValues()[0].length;
+  const hit = findApplicant_(base, { email, phone: p.phone });
+  const note = `[${stamp}] ${p.note || 'Desde la web'}`;
+
+  if (!hit) {
+    const row = new Array(width).fill('');
+    const set = (i, v) => { if (i >= 0) row[i] = v; };
+    set(C.date, when || new Date());
+    set(C.name, p.name);
+    set(C.age, age);
+    set(C.phone, p.phone || '');
+    set(C.instagram, ig);
+    set(C.email, email);
+    set(C.source, 'Página web');
+    set(C.activity, p.activityId || '');
+    set(C.stage, STAGE.volunteer);
+    set(C.contact, CONTACT.pending);
+    set(C.notes, note);
+    sh.appendRow(row);
+    return { status: 'new', row: sh.getLastRow() };
+  }
+
+  // Ya existe: completar lo que falte y sumar la nota.
+  const rowNum = hit.row;
+  const cur = sh.getRange(rowNum, 1, 1, width).getValues()[0];
+  const fill = (i, v) => {
+    if (i >= 0 && v !== '' && v != null && String(cur[i]).trim() === '') sh.getRange(rowNum, i + 1).setValue(v);
+  };
+  fill(C.age, age);
+  fill(C.phone, p.phone || '');
+  fill(C.instagram, ig);
+  fill(C.email, email);
+  if (C.activity >= 0 && p.activityId) {
+    const ids = String(cur[C.activity]).split(',').map(s => s.trim()).filter(Boolean);
+    if (ids.indexOf(p.activityId) < 0) {
+      ids.push(p.activityId);
+      sh.getRange(rowNum, C.activity + 1).setValue(ids.join(', '));
+    }
+  }
+  if (C.notes >= 0) {
+    const prev = String(cur[C.notes]).trim();
+    if (prev.indexOf(p.note || 'Desde la web') < 0) {
+      sh.getRange(rowNum, C.notes + 1).setValue(prev ? prev + '\n' + note : note);
+    }
+  }
+  return { status: 'updated', row: rowNum };
+}
+
+/** Igual que upsertApplicant_, pero un error no tumba la inscripción ni el mensaje. */
+function applicantSafe_(config, p) {
+  try {
+    return upsertApplicant_(base_(config), p);
+  } catch (err) {
+    console.error('No se pudo pasar a Aspirantes: ' + err);
+    return { status: 'error' };
+  }
+}
+
+function applicantLine_(ap) {
+  if (!ap) return '';
+  switch (ap.status) {
+    case 'new': return `\n\nSe agregó a Aspirantes (fila ${ap.row}) como Voluntario/a, por contactar.`;
+    case 'updated': return `\n\nYa estaba en Aspirantes (fila ${ap.row}): se le agregó una nota.`;
+    case 'member': return '\n\nEs socio/a del club: no se agregó a Aspirantes.';
+    default: return '\n\nOjo: no se pudo pasar a Aspirantes. Revisar a mano.';
+  }
+}
+
+function isMemberEmail_(base, email) {
+  const sh = base.getSheetByName(BASE.members);
+  if (!sh) return false;
+  const v = sh.getDataRange().getValues();
+  const i = v[0].map(h => String(h).trim().toLowerCase()).indexOf('correo');
+  if (i < 0) return false;
+  return v.slice(1).some(r => String(r[i]).trim().toLowerCase() === email);
+}
+
+/** Últimos 9 dígitos del teléfono (celular de Ecuador sin 0 ni +593). */
+function phoneKey_(v) {
+  const d = String(v || '').replace(/\D/g, '');
+  return d.length >= 9 ? d.slice(-9) : '';
+}
+
+/**
+ * Córrela UNA vez desde el editor: pasa a Aspirantes a quienes ya se
+ * inscribieron en actividades o escribieron como voluntario/a o para unirse
+ * antes de este cambio. No duplica: si alguien ya está, solo suma la nota.
+ */
+function backfillApplicants() {
+  const web = web_();
+  const config = readConfig_(web);
+  const base = base_(config);
+  const tally = { new: 0, updated: 0, member: 0 };
+
+  const ins = web.getSheetByName(WEB.registrations).getDataRange().getValues().slice(1);
+  ins.forEach(r => {
+    const [when, id, title, name, email, phone] = r;
+    if (!name || !email) return;
+    const res = upsertApplicant_(base, {
+      name: String(name).trim(), email, phone: String(phone || '').trim(), activityId: String(id).trim(),
+      note: `Inscripción web: ${title} (${id})`,
+    }, when instanceof Date ? when : null);
+    tally[res.status]++;
+  });
+
+  const msgSh = web.getSheetByName(WEB.messages);
+  const msgs = msgSh.getDataRange().getValues();
+  const reasonKey = Object.keys(REASONS).reduce((o, k) => (o[REASONS[k]] = k, o), {});
+  for (let i = 1; i < msgs.length; i++) {
+    const [when, name, email, phone, reason, message, , done] = msgs[i];
+    if (!TO_APPLICANTS[reasonKey[reason]] || !name) continue;
+    if (String(done).trim() === 'Sí') continue; // ya pasó por la web
+    const res = upsertApplicant_(base, {
+      name: String(name).trim(), email, phone: String(phone || '').trim(),
+      note: `Web · ${reason}: ${message}`,
+    }, when instanceof Date ? when : null);
+    tally[res.status]++;
+    msgSh.getRange(i + 1, 8).setValue('Sí');
+  }
+
+  console.log(`Aspirantes: ${tally.new} nuevos, ${tally.updated} ya estaban (nota agregada), ${tally.member} socios omitidos.`);
 }
 
 /* ------------------------------------------------------------------ */

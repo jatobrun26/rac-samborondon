@@ -10,7 +10,8 @@ Hay dos hojas:
 Flujo:
 
 - **Base → Web:** actividades, directiva (Socios: nombre y cargo) y aliados.
-- **Web → Base:** aspirantes (desde Mensajes) y donaciones ya validadas (desde Donaciones).
+- **Web → Base:** aspirantes (inscripciones y mensajes de voluntarios o para unirse) y
+  donaciones ya validadas (desde Donaciones).
 
 Un script de Google (gratis) hace de puente entre la página y las hojas. Se
 configura **una sola vez** y toma unos 10 minutos.
@@ -130,14 +131,44 @@ La página se actualiza ~1 minuto después de editar las hojas.
 
 - Todos los mensajes llegan a **Mensajes** (hoja Web) y por correo; puedes
   responder directo, el correo trae a la persona en "Responder a".
-- Si eligen **"Quiero ser parte del club"**, se agregan solos a **Aspirantes de la
-  Base** con Estado *Nuevo contacto* y "Cómo nos conoció: Página web". La columna
-  *Pasado a Aspirantes* de Mensajes lo confirma.
+- Si eligen **"Quiero ser parte del club"** o **"Quiero ser voluntario/a"**, pasan
+  solos a **Aspirantes** (ver abajo). La columna *Pasado a Aspirantes* de Mensajes
+  lo confirma.
 
 ## Inscripciones
 
 Llegan a **Inscripciones** (hoja Web). Después de la actividad pueden marcar
 **Asistió**. Un mismo correo no puede inscribirse dos veces en la misma actividad.
+Cada inscripción también pasa a **Aspirantes**.
+
+## Aspirantes: un solo control por persona
+
+**Aspirantes** (en la Base) es la lista única de gente a la que hay que escribir y
+darle seguimiento. Llegan solos ahí:
+
+- quienes se inscriben en una actividad,
+- quienes escriben como **voluntario/a** o para **ser parte del club**.
+
+Cada persona aparece **una sola vez**. Se reconoce por el **correo** o por el
+**teléfono** (los últimos 9 dígitos, así `0991234567` y `+593 99 123 4567` son la
+misma persona).
+
+- **Si es nueva:** fila con Estado *Nuevo contacto*, "Cómo nos conoció: Página
+  web" y una nota con fecha de lo que hizo.
+- **Si ya estaba:** no se crea otra fila. Se suma el ID a *Actividad donde
+  participó*, se llenan los datos que faltaban (edad, teléfono, Instagram) y se
+  agrega una nota con fecha en *Notas*. **El Estado y el Responsable no se tocan**:
+  esos los cambian ustedes mientras le van escribiendo.
+- **Si es socio/a** (su correo está en *Socios*), no se agrega.
+
+El correo de aviso dice si la persona es nueva o ya estaba, con su número de fila.
+
+### Pasar a quienes llegaron antes de este cambio (una sola vez)
+
+En el editor de Apps Script elige la función **`backfillApplicants`** y pulsa
+**Ejecutar**. Pasa a Aspirantes a todos los de *Inscripciones* y a los voluntarios
+o interesados de *Mensajes* que aún no estaban. No duplica a nadie y, si se corre
+dos veces, tampoco repite notas.
 
 ---
 
