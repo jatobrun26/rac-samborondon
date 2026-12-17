@@ -20,6 +20,8 @@ window.RAC_I18N = {
     'hero.cta1': 'Ver actividades',
     'hero.cta2': 'Quiero donar',
     'hero.badge': 'Desde 2019',
+    'hero.alt': 'Iglesia de Santa Ana en Samborondón, Ecuador',
+    'about.alt': 'Malecón 2000 en Guayaquil',
 
     'stats.years': 'años de servicio',
     'contact.followers': '+1.000 seguidores',
@@ -166,6 +168,8 @@ window.RAC_I18N = {
     'hero.cta1': 'See activities',
     'hero.cta2': 'I want to donate',
     'hero.badge': 'Since 2019',
+    'hero.alt': 'Santa Ana church in Samborondón, Ecuador',
+    'about.alt': 'Malecón 2000 boardwalk in Guayaquil',
 
     'stats.years': 'years of service',
     'contact.followers': '1,000+ followers',

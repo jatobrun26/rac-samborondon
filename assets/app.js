@@ -130,7 +130,7 @@
 
     const summary = pick(a.summary);
     return `<article class="act reveal${full ? ' is-full' : ''}" style="--i:${i % 6}">
-      ${a.image ? `<img class="act-img" src="${esc(a.image)}" alt="" loading="lazy">` : ''}
+      ${a.image ? `<img class="act-img" src="${esc(a.image)}" alt="${esc(pick(a.title))}" loading="lazy">` : ''}
       <div class="act-body">
         <div class="act-top">${chip}<div><div class="tags">${tags.join('')}</div><h3 style="margin-top:8px">${esc(pick(a.title))}</h3></div></div>
         <div class="act-meta">${meta.join('')}</div>
@@ -147,7 +147,7 @@
     const list = (site && site.past) || [];
     $('#impacto').hidden = !list.length && !(site && site.allies && site.allies.length);
     el.innerHTML = list.map((a, i) => `<article class="past-card reveal" style="--i:${i}">
-      ${a.image ? `<img src="${esc(a.image)}" alt="" loading="lazy">` : ''}
+      ${a.image ? `<img src="${esc(a.image)}" alt="${esc(pick(a.title))}" loading="lazy">` : ''}
       <span class="when">${esc(a.date ? fmtDate(a.date, { month: 'long', year: 'numeric' }) : tr(a.type || ''))}</span>
       <h3>${esc(pick(a.title))}</h3>
       <p>${esc(pick(a.summary))}</p>
