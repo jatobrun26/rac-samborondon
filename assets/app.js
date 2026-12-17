@@ -359,8 +359,23 @@
   const syncReason = () => { contactForm.dataset.reason = (contactForm.querySelector('input[name="reason"]:checked') || {}).value || 'other'; };
   contactForm.addEventListener('change', syncReason);
   syncReason();
+  // Edad: opcional, pero si se escribe debe estar entre el min y el max del campo (en index.html).
+  const ageInput = contactForm.querySelector('input[name="age"]');
+  ageInput.addEventListener('input', () => ageInput.closest('.field').classList.remove('invalid'));
+  function ageError() {
+    const raw = ageInput.value.trim();
+    if (!raw) return '';
+    const n = Number(raw), min = Number(ageInput.min), max = Number(ageInput.max);
+    if (!Number.isInteger(n)) return t('err.age_invalid');
+    if (n < min) return t('err.age_min', { min, max });
+    if (n > max) return t('err.age_max', { min, max });
+    return '';
+  }
   contactForm.addEventListener('submit', e => {
     e.preventDefault();
+    const ageMsg = ageError();
+    ageInput.closest('.field').classList.toggle('invalid', !!ageMsg);
+    if (ageMsg) { setMsg(contactForm, 'err', ageMsg); return; }
     submitWith(contactForm, () => ({ action: 'contact', ...formData(contactForm) }), () => {
       contactForm.reset();
       syncReason();

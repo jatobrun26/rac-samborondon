@@ -18,7 +18,7 @@
     let s = (DICT[lang] && DICT[lang][key]);
     if (s == null) s = DICT.es[key];
     if (s == null) s = key;
-    if (vars) Object.keys(vars).forEach(k => { s = s.replace('{' + k + '}', vars[k]); });
+    if (vars) Object.keys(vars).forEach(k => { s = s.split('{' + k + '}').join(vars[k]); });
     return s;
   }
 
