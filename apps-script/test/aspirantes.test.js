@@ -273,3 +273,54 @@ test('wa click rejects a bad phone', () => {
   assert.strictEqual(b.sheets.Aspirantes.rows[1][H('Contacto')], 'Por contactar');
   assert.ok(!out.html.includes('<script>alert') && !out.html.includes('12"><script>'));
 });
+
+/* ---------------- Botón de WhatsApp en el correo de aviso ---------------- */
+
+test('greeting name uses first name and first surname', () => {
+  const { g } = waWorld([]);
+  assert.strictEqual(g.greetingName_('Ximena Leonela Jimenez Fierro'), 'Ximena Jimenez');
+  assert.strictEqual(g.greetingName_('Adriana PERALTA BARRETO'), 'Adriana Peralta');
+  assert.strictEqual(g.greetingName_('  pamela   jara '), 'Pamela Jara');
+  assert.strictEqual(g.greetingName_('Karla'), 'Karla');
+  assert.strictEqual(g.greetingName_('Elena Paola García Mancilla'), 'Elena García');
+});
+
+test('email WhatsApp link for a new applicant goes through the club page', () => {
+  const { b, g } = waWorld([]);
+  const url = g.emailWaLink_(b, { status: 'new', row: 2 }, { name: 'Ana María Pérez Soto', email: 'ana@x.com', phone: '+593 99 111 2223' });
+  assert.ok(url.startsWith('https://script.google.com/macros/s/AKfycbzk9ikQPJpIe__i2_JOohfjR47sA2dJ-EC1ML6xVkSubxE_xsuTGZu3bOxP3xeSRwN_4Q/exec?action=wa&k=clave123&m=new&t=991112223'));
+  assert.ok(url.includes('&e=ana%40x.com'));
+  assert.ok(url.includes('&n=' + encodeURIComponent('Ana Pérez')));
+});
+
+test('email WhatsApp link for someone already in Aspirantes opens a plain chat', () => {
+  const { b, g } = waWorld([]);
+  const url = g.emailWaLink_(b, { status: 'updated', row: 2 }, { name: 'Ana', email: 'ana@x.com', phone: '0991112223' });
+  assert.strictEqual(url, 'https://api.whatsapp.com/send?phone=593991112223');
+});
+
+test('email WhatsApp link is empty without a usable phone or applicant row', () => {
+  const { b, g } = waWorld([]);
+  assert.strictEqual(g.emailWaLink_(b, { status: 'new', row: 2 }, { name: 'Ana', phone: '123' }), '');
+  assert.strictEqual(g.emailWaLink_(b, { status: 'member' }, { name: 'Ana', phone: '0991112223' }), '');
+  assert.strictEqual(g.emailWaLink_(b, { status: 'error' }, { name: 'Ana', phone: '0991112223' }), '');
+});
+
+test('notify sends an html button when given a link', () => {
+  const sent = [];
+  const g = load({ MailApp: { sendEmail: (to, subject, body, opts) => sent.push({ to, subject, body, opts }) } });
+  g.notify_({ 'Correo para avisos': 'club@x.com' }, 'Hola', 'Línea 1\n<b>x</b>', 'p@x.com', 'https://wa.test/?a=1&b=2');
+  assert.strictEqual(sent.length, 1);
+  assert.ok(sent[0].body.includes('https://wa.test/?a=1&b=2'));
+  assert.ok(sent[0].opts.htmlBody.includes('href="https://wa.test/?a=1&amp;b=2"'));
+  assert.ok(sent[0].opts.htmlBody.includes('Escribir por WhatsApp'));
+  assert.ok(sent[0].opts.htmlBody.includes('&lt;b&gt;x&lt;/b&gt;'));
+  assert.strictEqual(sent[0].opts.replyTo, 'p@x.com');
+});
+
+test('notify without a link stays plain text', () => {
+  const sent = [];
+  const g = load({ MailApp: { sendEmail: (to, subject, body, opts) => sent.push({ opts }) } });
+  g.notify_({ 'Correo para avisos': 'club@x.com' }, 'Hola', 'Texto');
+  assert.strictEqual(sent[0].opts.htmlBody, undefined);
+});

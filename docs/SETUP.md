@@ -222,7 +222,12 @@ grupo, etc.). No aparecen *Socio/a*, *No continuó*, *Posible aliado* ni *Sin re
   clave. Si se filtra, pon otra cualquiera en H4: los botones se actualizan solos.
 - Nunca baja un *Contacto* que ya avanzó (si ya dice *Respondió*, no lo toca). Si
   abriste el enlace pero no enviaste, regrésalo a *Por contactar* a mano.
-- Usa la URL de la aplicación web que está dentro de la fórmula de A19. Si algún día
+- **En el correo de aviso** (inscripción o mensaje de voluntario/a) llega el mismo
+  botón verde **Escribir por WhatsApp**. Si la persona es nueva, hace lo mismo que el
+  motivo 1; si ya estaba en Aspirantes, solo abre el chat sin cambiar nada. No sale si
+  no dejó un celular válido o si es socio/a.
+- Usa la URL de la aplicación web que está dentro de la fórmula de A19 y en
+  `WEBAPP_URL` de `Code.gs`. Si algún día
   cambia esa URL, hay que cambiarla también ahí.
 
 ### Pasar a quienes llegaron antes (una sola vez)

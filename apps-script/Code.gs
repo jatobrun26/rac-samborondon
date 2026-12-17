@@ -24,6 +24,9 @@
  */
 
 const WEB_ID = '1vShNAPLCpBmjQh412bGeFvU6xp9hg-ZT-QZN5cCfHOo';
+// Dirección pública de esta aplicación web (la que usa la página). Si cambia, cámbiala
+// aquí, en assets/ de la web y en la fórmula de Seguimiento!A19.
+const WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzk9ikQPJpIe__i2_JOohfjR47sA2dJ-EC1ML6xVkSubxE_xsuTGZu3bOxP3xeSRwN_4Q/exec';
 const DEFAULT_BASE_ID = '1BCtoer8WI0_dlu2Em39qajubDY0WrLtI9XeL2yDC1Yw';
 
 const WEB = {
@@ -368,7 +371,9 @@ function register_(b) {
       `${name} (${email}${phone ? ', ' + phone : ''}) se inscribió en "${act.title.es}".` +
       (remaining !== null ? `\nCupos restantes: ${remaining}.` : '') +
       applicantLine_(ap) +
-      `\n\nVer: ${web.getUrl()}#gid=${sh.getSheetId()}`);
+      `\n\nVer: ${web.getUrl()}#gid=${sh.getSheetId()}`,
+      undefined,
+      emailWaLinkSafe_(config, ap, { name, email, phone }));
     return { ok: true, remaining };
   } finally {
     lock.releaseLock();
@@ -479,7 +484,8 @@ function contact_(b) {
     `${name} (${email}${phone ? ', ' + phone : ''}) escribió:\n\n${message}` +
     applicantLine_(ap) +
     `\n\nResponder a: ${email}`,
-    email);
+    email,
+    emailWaLinkSafe_(config, ap, { name, email, phone }));
   return { ok: true };
 }
 
@@ -638,6 +644,16 @@ function applicantSafe_(config, p) {
   } catch (err) {
     console.error('No se pudo pasar a Aspirantes: ' + err);
     return { status: 'error' };
+  }
+}
+
+/** emailWaLink_ que nunca rompe el aviso. */
+function emailWaLinkSafe_(config, ap, who) {
+  try {
+    return emailWaLink_(base_(config), ap, who);
+  } catch (err) {
+    console.warn('No se pudo armar el botón de WhatsApp: ' + err);
+    return '';
   }
 }
 
@@ -863,6 +879,30 @@ function waClick_(p) {
     `<script>try{window.top.location.href=${JSON.stringify(url).replace(/</g, '\\u003c')}}catch(e){}</script>`);
 }
 
+/** "Ximena Leonela Jimenez Fierro" → "Ximena Jimenez"; igual que el saludo de Seguimiento. */
+function greetingName_(full) {
+  const w = String(full || '').trim().split(/\s+/).filter(Boolean);
+  const pick = w.length >= 4 ? [w[0], w[2]] : w.slice(0, 2);
+  return pick.map(x => x.charAt(0).toUpperCase() + x.slice(1).toLowerCase()).join(' ');
+}
+
+/**
+ * Enlace del botón "Escribir por WhatsApp" del correo de aviso.
+ *  - Persona nueva en Aspirantes: pasa por la página del club (marca el contacto y abre la plantilla).
+ *  - Ya estaba en Aspirantes: abre el chat sin tocar nada (puede ir más adelantada).
+ *  - Socio/a, error o sin celular válido: ''.
+ */
+function emailWaLink_(base, ap, who) {
+  const phone = phoneKey_(who.phone);
+  if (!phone || !ap || (ap.status !== 'new' && ap.status !== 'updated')) return '';
+  if (ap.status === 'updated') return 'https://api.whatsapp.com/send?phone=593' + phone;
+  const seg = base.getSheetByName(SEG.sheet);
+  const key = seg ? String(seg.getRange(SEG.keyRow, SEG.keyCol).getValue()).trim() : '';
+  if (!key) return 'https://api.whatsapp.com/send?phone=593' + phone;
+  return `${WEBAPP_URL}?action=wa&k=${encodeURIComponent(key)}&m=new&t=${phone}` +
+    `&e=${encodeURIComponent(String(who.email || ''))}&n=${encodeURIComponent(greetingName_(who.name))}`;
+}
+
 function html_(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -931,12 +971,18 @@ function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function notify_(config, subject, body, replyTo) {
+function notify_(config, subject, body, replyTo, waUrl) {
   const to = (config['Correo para avisos'] || '').trim();
   if (!to) return;
   try {
     const opts = { name: 'Web Rotaract Samborondón' };
     if (replyTo) opts.replyTo = replyTo;
+    if (waUrl) {
+      opts.htmlBody =
+        `<div style="font:14px/1.5 system-ui,sans-serif">${html_(body).replace(/\n/g, '<br>')}` +
+        `<p style="margin:24px 0"><a href="${html_(waUrl)}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#25D366;color:#fff;text-decoration:none;font-weight:600">Escribir por WhatsApp</a></p></div>`;
+      body += `\n\nEscribir por WhatsApp: ${waUrl}`;
+    }
     MailApp.sendEmail(to, '[Web] ' + subject, body, opts);
   } catch (err) {
     console.warn('No se pudo enviar el aviso: ' + err);
