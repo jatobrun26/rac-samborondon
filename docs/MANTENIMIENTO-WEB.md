@@ -75,3 +75,27 @@ Ten en cuenta:
 - En la hoja de Aspirantes, la **Edad mayor de 40** se pinta de naranja y se usa
   para la etapa *Posible aliado* (ver `SETUP.md`). Con el límite de 32 del
   formulario, esas edades solo llegarán si alguien las escribe a mano en la hoja.
+
+## Página interna de métricas (`/metricas/`)
+
+Historia animada y tablero para socios y directiva. No está enlazada en el menú, lleva
+`noindex` y pide una clave. El script solo entrega totales: nunca nombres, teléfonos,
+cédulas ni correos de quienes escribieron.
+
+**Configurar una sola vez**, en la hoja "Web · Rotaract Samborondón":
+- Pestaña **Configuración**: filas `Clave de métricas`, `Meta de socios`, `Socios al inicio`,
+  `Inicio del periodo` y `Fin del periodo` (fechas `dd/mm/aaaa`). La clave va solo en la
+  hoja, nunca en el código; usa una larga (por ejemplo, cuatro palabras).
+- Pestaña **Métricas**, con estas columnas: `Fecha de corte`, `Seguidores`, `Seguidores nuevos`,
+  `Vistas`, `Vistas de no seguidores`, `Vistas por pauta`, `Gasto en pauta`.
+- Pestaña **Métricas diarias**: `Fecha`, `Seguidores nuevos`.
+- En Apps Script, publicar una **versión nueva de la misma implementación**.
+
+**Cada mes:** añade una fila en **Métricas** (se usa la más reciente) y actualiza
+**Métricas diarias** con los días del periodo que muestra esa fila (solo se usan los 30
+que terminan en la fecha de corte). Las personas, el grupo
+y los socios se leen solos de la Base; llena `Fecha de ingreso` de cada socio nuevo y
+`Responsable de seguimiento`.
+
+Pruebas: `node apps-script/test/metricas.test.js` y `node scripts/test/metricas-datos.test.js`.
+Para ver la página sin clave: `/metricas/?demo` (cifras inventadas).

@@ -19,6 +19,7 @@
  *  - POST {action:"register"}  → inscripción con control de cupos (+ Aspirantes)
  *  - POST {action:"donate"}    → intención de donación + comprobante a Google Drive
  *  - POST {action:"contact"}   → mensaje (+ Aspirantes si quiere unirse o ser voluntario/a)
+ *  - POST {action:"metrics",k} → solo totales para /metricas/ (con clave; ver METRICS)
  *
  * Nunca envía a la web: responsables, notas, montos recaudados, correos o teléfonos.
  */
@@ -90,6 +91,7 @@ function doPost(e) {
       case 'register': return json_(register_(body));
       case 'donate': return json_(donate_(body));
       case 'contact': return json_(contact_(body));
+      case 'metrics': return json_(metrics_(body));
       default: return json_({ ok: false, error: 'bad_request' });
     }
   } catch (err) {
@@ -328,6 +330,135 @@ function readConfig_(web) {
     if (r[0]) out[String(r[0]).trim()] = String(r[1]).trim();
   });
   return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* Métricas internas (solo totales, con clave)                         */
+/* ------------------------------------------------------------------ */
+
+const METRICS = { sheet: 'Métricas', days: 'Métricas diarias' };
+const METRIC_COLS = {
+  asOf: 'Fecha de corte', followers: 'Seguidores', newFollowers: 'Seguidores nuevos', views: 'Vistas',
+  outsideViews: 'Vistas de no seguidores', adViews: 'Vistas por pauta', adSpend: 'Gasto en pauta',
+};
+
+function metrics_(body) {
+  const web = web_();
+  const config = readConfig_(web);
+  const key = String(config['Clave de métricas'] || '').trim();
+  if (!key || String((body && body.k) || '').trim() !== key) return { ok: false, error: 'key' };
+  return buildMetrics_(web, base_(config), todayIso_(web.getSpreadsheetTimeZone()));
+}
+
+/** Fecha de una celda (Date, dd/mm/aaaa o aaaa-mm-dd) → 'aaaa-mm-dd' o ''. */
+function isoDay_(v, tz) {
+  if (v instanceof Date) return isNaN(v) ? '' : Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+  const s = String(v == null ? '' : v).trim();
+  const iso = /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : (parseDmy_(s) || '');
+  // Descarta fechas imposibles (mes 13, 31 de febrero…).
+  const d = new Date(iso + 'T00:00:00Z');
+  return iso && !isNaN(d) && d.toISOString().slice(0, 10) === iso ? iso : '';
+}
+
+function addDays_(iso, n) {
+  const d = new Date(iso + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Bloques de 7 días desde la primera fecha; devuelve los 8 últimos. */
+function weeks_(days, today) {
+  if (!days.length) return [];
+  const sorted = days.filter(d => d <= today).sort(); // una fecha futura es un error de tipeo
+  if (!sorted.length) return [];
+  const last = today;
+  const out = [];
+  for (let from = sorted[0]; from <= last; from = addDays_(from, 7)) {
+    const to = addDays_(from, 6);
+    out.push({ from, to, n: sorted.filter(d => d >= from && d <= to).length, open: today >= from && today <= to });
+  }
+  return out.slice(-8);
+}
+
+function peopleMetrics_(base, tz, today) {
+  const sh = base.getSheetByName(BASE.applicants);
+  const C = headerIndex_(sh, AP);
+  const rows = sh.getDataRange().getValues().slice(1).filter(r => String(r[C.name]).trim());
+  const txt = (r, i) => (i >= 0 ? String(r[i]).trim() : '');
+  const grouped = r => /^(true|verdadero|s[ií])$/i.test(txt(r, C.group));
+  const count = f => rows.filter(f).length;
+  return {
+    total: rows.length,
+    contacted: count(r => txt(r, C.contact) !== '' && txt(r, C.contact) !== CONTACT.pending),
+    inGroup: count(grouped),
+    pending: count(r => txt(r, C.stage) === STAGE.volunteer && !grouped(r)),
+    members: count(r => txt(r, C.stage) === STAGE.member),
+    withOwner: count(r => txt(r, C.owner) !== ''),
+    byWeek: weeks_(rows.map(r => isoDay_(r[C.date], tz)).filter(Boolean), today),
+  };
+}
+
+function clubMetrics_(base, config, tz) {
+  const sh = base.getSheetByName(BASE.members);
+  const v = sh.getDataRange().getValues();
+  const head = v[0].map(h => String(h).trim());
+  const iName = head.indexOf('Nombre');
+  const iState = head.indexOf('Estado');
+  const iIn = head.indexOf('Fecha de ingreso');
+  const periodStart = isoDay_(config['Inicio del periodo'], tz);
+  const active = v.slice(1).filter(r => String(r[iName]).trim() && (iState < 0 || String(r[iState]).trim() !== 'Inactivo'));
+  const fresh = {};
+  active.forEach(r => {
+    const d = iIn >= 0 ? isoDay_(r[iIn], tz) : '';
+    if (d && periodStart && d >= periodStart) fresh[String(r[iName]).trim()] = true;
+  });
+  return {
+    active: active.length,
+    start: Number(config['Socios al inicio']) || 0,
+    goal: Number(config['Meta de socios']) || 0,
+    periodStart,
+    periodEnd: isoDay_(config['Fin del periodo'], tz),
+    // Solo quienes ya salen en la directiva pública (nombre y cargo).
+    newMembers: readBoard_(base).filter(m => fresh[m.name] && !/^socia/i.test(m.role)),
+    newCount: Object.keys(fresh).length,
+  };
+}
+
+function socialMetrics_(web, tz) {
+  const read = name => {
+    const sh = web.getSheetByName(name);
+    return sh ? sh.getDataRange().getValues() : [[]];
+  };
+  const m = read(METRICS.sheet);
+  const head = m[0].map(h => String(h).trim());
+  const col = k => head.indexOf(METRIC_COLS[k]);
+  let row = null;
+  let asOf = '';
+  m.slice(1).forEach(r => {
+    const d = isoDay_(r[col('asOf')], tz);
+    if (d && d >= asOf) { asOf = d; row = r; }
+  });
+  const out = { asOf };
+  Object.keys(METRIC_COLS).filter(k => k !== 'asOf').forEach(k => { out[k] = row ? Number(row[col(k)]) || 0 : 0; });
+  out.days = read(METRICS.days).slice(1)
+    .map(r => ({ date: isoDay_(r[0], tz), n: Number(r[1]) || 0 }))
+    // Solo los 30 días que terminan en la fecha de corte.
+    .filter(d => d.date && asOf && d.date <= asOf && d.date > addDays_(asOf, -30))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (out.days.length) out.newFollowers = out.days.reduce((s, d) => s + d.n, 0);
+  return out;
+}
+
+function buildMetrics_(web, base, today) {
+  const tz = web.getSpreadsheetTimeZone();
+  const config = readConfig_(web);
+  return {
+    ok: true,
+    updated: today,
+    people: peopleMetrics_(base, tz, today),
+    club: clubMetrics_(base, config, tz),
+    social: socialMetrics_(web, tz),
+  };
 }
 
 /* ------------------------------------------------------------------ */

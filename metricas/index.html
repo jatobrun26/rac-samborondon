@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Métricas del club · Rotaract Samborondón</title>
+<meta name="theme-color" content="#120C14">
+<link rel="icon" type="image/png" href="../assets/img/rotary-wheel-64.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../assets/metricas/metricas.css?v=2">
+</head>
+<body>
+<section class="puerta" id="puerta">
+  <span class="latido" aria-hidden="true"></span>
+  <h1>Un punto, una persona</h1>
+  <form id="forma">
+    <label for="clave">Clave de la directiva</label>
+    <div><input id="clave" type="password" autocomplete="current-password" required><button type="submit">Entrar</button></div>
+  </form>
+  <p class="aviso" id="aviso" role="alert"></p>
+  <button type="button" id="reintentar" hidden>Reintentar</button>
+</section>
+
+<div id="historia" hidden>
+  <canvas id="lienzo" aria-hidden="true"></canvas>
+  <div class="cero" id="cero" aria-hidden="true"></div>
+  <main id="textos"></main>
+  <div class="control" id="control" hidden>
+    <label for="inversion">Publicidad de aquí a junio</label>
+    <input id="inversion" type="range" min="0" max="2" step="1" value="0">
+    <div class="marcas" id="marcas"><span></span><span></span><span></span></div>
+  </div>
+  <p class="leyenda" id="leyenda" hidden>Aquí 1 punto = 1 de cada 20 vistas</p>
+  <p class="sr" id="voz" aria-live="polite"></p>
+  <p class="ayuda" id="ayuda">Clic, flecha o desliza para avanzar</p>
+</div>
+<section id="tablero" class="tablero" hidden></section>
+<nav class="pasos" id="pasos" aria-label="Pasos" hidden></nav>
+<p class="ejemplo" id="ejemplo" hidden>Datos de ejemplo</p>
+
+<script src="../assets/config.js"></script>
+<script src="../assets/metricas/datos.js?v=2"></script>
+<script src="../assets/metricas/motor.js?v=2"></script>
+<script src="../assets/metricas/escenas.js?v=2"></script>
+<script src="../assets/metricas/tablero.js?v=2"></script>
+<script src="../assets/metricas/app.js?v=2"></script>
+</body>
+</html>
