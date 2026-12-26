@@ -14,7 +14,7 @@
         byWeek: [{ from: '2026-02-27', to: '2026-03-05', n: 6 }, { from: '2026-03-06', to: '2026-03-12', n: 9 }, { from: '2026-03-13', to: '2026-03-19', n: 15 }, { from: '2026-03-20', to: '2026-03-26', n: 7, open: true }] },
       club: { active: 14, start: 14, goal: 22, periodStart: '2025-07-01', periodEnd: '2026-06-30',
         newMembers: [{ name: 'Persona Uno', role: 'Directora de ejemplo' }, { name: 'Persona Dos', role: 'Director de ejemplo' }, { name: 'Persona Tres', role: 'Secretaría' }] },
-      social: { asOf: '2026-03-24', followers: 1680, newFollowers: nuevos, views: 90000, outsideViews: 72000, adViews: 40000, adSpend: 90, days: dias } };
+      social: { asOf: '2026-03-24', followers: 1680, newFollowers: nuevos, views: 90000, outsideViews: 72000, days: dias } };
   }
 
   /* ---------- Entrada ---------- */
@@ -59,7 +59,7 @@
     const { Motor, suave } = window.RAC_MOTOR;
     const E = window.RAC_ESCENAS(d);
     const m = new Motor($('lienzo'), E.n);
-    const st = { paso: -1, t: 0, capa: {}, capaA: { mesa: 0, cal: 0, circulo: 0, puerta: 0, linea: 0, sem: 0, nombres: 0, lazos: 0 },
+    const st = { paso: -1, t: 0, capa: {}, capaA: { mesa: 0, cal: 0, circulo: 0, puerta: 0, sem: 0, nombres: 0 },
       luz: 0, luzA: 0, cero: 0, ceroA: 0, giro: 0, w: 0, wA: 0, hechos: {}, anillos: [], ui: {} };
     for (const k in st.capaA) st.capa[k] = 0;
     const TABLERO = E.pasos.length;
@@ -89,13 +89,6 @@
       $('voz').textContent = dichos.join(' ');
     }
 
-    st.ui.control = v => { if (E.costo) $('inversion').value = Math.round(v / E.costo * 2); };
-    $('marcas').querySelectorAll('span').forEach((el, i) => { el.textContent = '$' + window.RAC_DATOS.num(E.costo * i / 2); });
-    $('inversion').addEventListener('input', e => { const p = E.pasos[st.paso]; if (p && p.mover) p.mover(E.costo * e.target.value / 2); });
-    ['click', 'touchstart', 'touchend'].forEach(ev => $('control').addEventListener(ev, e => e.stopPropagation(), { passive: true }));
-    // Las flechas mueven el control; las teclas del pasador (RePág/AvPág) siguen cambiando de escena.
-    $('control').addEventListener('keydown', e => { if (e.key !== 'PageDown' && e.key !== 'PageUp') e.stopPropagation(); });
-    $('inversion').addEventListener('pointerup', () => $('inversion').blur());
     $('cero').textContent = E.cero();
 
     function irA(k) {
@@ -119,8 +112,7 @@
       E.reiniciar(ad);
       p.entra(ad);
       textos(p.textos);
-      $('control').hidden = !p.control; $('inversion').value = 0;
-      $('leyenda').hidden = !p.legend && !/^(Los de afuera|La pauta)$/.test(p.nombre);
+      $('leyenda').hidden = !p.legend && p.nombre !== 'Los de afuera';
     }
 
     function avanzar(dt) {

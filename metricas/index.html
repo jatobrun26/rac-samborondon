@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../assets/metricas/metricas.css?v=2">
+<link rel="stylesheet" href="../assets/metricas/metricas.css?v=6">
 </head>
 <body>
 <section class="puerta" id="puerta">
@@ -27,12 +27,8 @@
 <div id="historia" hidden>
   <canvas id="lienzo" aria-hidden="true"></canvas>
   <div class="cero" id="cero" aria-hidden="true"></div>
+  <div id="fotos"></div>
   <main id="textos"></main>
-  <div class="control" id="control" hidden>
-    <label for="inversion">Publicidad de aquí a junio</label>
-    <input id="inversion" type="range" min="0" max="2" step="1" value="0">
-    <div class="marcas" id="marcas"><span></span><span></span><span></span></div>
-  </div>
   <p class="leyenda" id="leyenda" hidden>Aquí 1 punto = 1 de cada 20 vistas</p>
   <p class="sr" id="voz" aria-live="polite"></p>
   <p class="ayuda" id="ayuda">Clic, flecha o desliza para avanzar</p>
@@ -42,10 +38,11 @@
 <p class="ejemplo" id="ejemplo" hidden>Datos de ejemplo</p>
 
 <script src="../assets/config.js"></script>
-<script src="../assets/metricas/datos.js?v=2"></script>
-<script src="../assets/metricas/motor.js?v=2"></script>
-<script src="../assets/metricas/escenas.js?v=2"></script>
-<script src="../assets/metricas/tablero.js?v=2"></script>
-<script src="../assets/metricas/app.js?v=2"></script>
+<script src="../assets/metricas/datos.js?v=6"></script>
+<script src="../assets/metricas/motor.js?v=6"></script>
+<script src="../assets/metricas/escenas.js?v=6"></script>
+<script src="../assets/metricas/actividades.js?v=6"></script>
+<script src="../assets/metricas/tablero.js?v=6"></script>
+<script src="../assets/metricas/app.js?v=6"></script>
 </body>
 </html>

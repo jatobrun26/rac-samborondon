@@ -31,19 +31,6 @@
   /** Barras horizontales: [{ nombre, v, texto, color }] sobre un total común. */
   const barras = (datos, total) => `<div class="barras">${datos.map((x, i) => `<div class="fila" tabindex="0" data-v="${esc(x.nombre + ': ' + x.texto)}"><span>${esc(x.nombre)}</span><div class="riel"><i class="${x.clase || ''}" style="width:${total ? Math.min(100, x.v / total * 100) : 0}%;--d:${i * 90}ms"></i></div><b>${esc(x.texto)}</b></div>`).join('')}</div>`;
 
-  function lineas(d) {
-    const c = D.costo(d), casos = [{ v: 0, n: 'Sin pauta', cl: 'base' }].concat(c ? [{ v: c / 2, n: `$${D.num(c / 2)}`, cl: 'media' }, { v: c, n: `$${D.num(c)}`, cl: 'toda' }] : []);
-    const hoy = d.social.followers, fin = casos.map(x => D.proyeccion(d, x.v)), max = Math.max(hoy, ...fin, 1);
-    const chico = innerWidth < 760, W = chico ? 340 : 640, H = 250, x0 = 10, x1 = chico ? 205 : 470, y = v => H - 30 - v / max * (H - 60);
-    const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Seguidores estimados a junio de 2027">
-      <line class="eje-svg" x1="${x0}" x2="${x1}" y1="${H - 30}" y2="${H - 30}"/>
-      ${casos.map((k, i) => `<g data-v="${esc(`${k.n}: unos ${D.num(fin[i])} seguidores`)}" tabindex="0"><path class="toque" d="M${x0} ${y(hoy)}L${x1} ${y(fin[i])}"/><path class="linea ${k.cl}" d="M${x0} ${y(hoy)}L${x1} ${y(fin[i])}"/><circle class="${k.cl}" cx="${x1}" cy="${y(fin[i])}" r="5"/><text x="${x1 + 12}" y="${y(fin[i]) + 5}">${esc(k.n)} · ~${D.num(fin[i])}</text></g>`).join('')}
-      <circle class="toda" cx="${x0}" cy="${y(hoy)}" r="5"/>
-      <text x="${x0}" y="${H - 8}">${D.hoy(d)} · ${D.num(hoy)}</text><text x="${x1}" y="${H - 8}" text-anchor="end">junio 2027</text></svg>`;
-    const filas = casos.map((k, i) => { const p = D.personas(d, k.v); return [k.n, '~' + D.num(fin[i]), p === null ? 'no se sabe' : '~' + D.num(p)]; });
-    return svg + `<p class="nota">Es una estimación, no una promesa. Sin pauta es la referencia más débil (2 seguidores al día).</p>` + tabla(['Publicidad hasta junio', 'Seguidores', 'Personas que habrían escrito'], filas);
-  }
-
   window.RAC_TABLERO = function (d, root, volver) {
     const p = d.people, c = d.club, s = d.social;
     const nuevos = Math.max(0, c.active - c.start), meta = Math.max(0, c.goal - c.start);
@@ -68,12 +55,10 @@
       { nombre: 'En el grupo', v: p.inGroup, texto: D.num(p.inGroup) },
       { nombre: 'Ya son socias', v: p.members, texto: D.num(p.members) },
     ], p.total) + `<p class="nota">${D.num(p.pending)} siguen pendientes.</p>`));
-    if (s.views) rejilla.appendChild(tarjeta('Quién nos vio (30 días)', `Instagram y Meta. Gasto en pauta: $${D.num(s.adSpend)}. La parte pagada es aproximada.`, barras([
+    if (s.views) rejilla.appendChild(tarjeta('Quién nos vio (30 días)', 'Instagram.', barras([
       { nombre: 'Vistas', v: s.views, texto: D.num(s.views) },
       { nombre: 'De no seguidores', v: s.outsideViews, texto: D.num(s.outsideViews) },
-      { nombre: 'Por pauta', v: s.adViews, texto: D.num(s.adViews), clase: 'oro' },
     ], s.views)));
-    if (s.followers) rejilla.appendChild(tarjeta('Seguidores a junio de 2027', 'Proyección con el ritmo del periodo medido.', lineas(d), true));
     root.appendChild(rejilla);
     globo(root);
   };

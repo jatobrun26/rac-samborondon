@@ -1,4 +1,4 @@
-// Las escenas 1 a 10. Cada paso deja el mundo completo en su sitio, venga de donde venga.
+// Las escenas de la historia. Cada paso deja el mundo completo en su sitio, venga de donde venga.
 // RAC_ESCENAS(app) devuelve { pasos, dibujar(), tick(dt), medidas(), n }.
 (function () {
   const { texto, azar, suave, TAU } = window.RAC_MOTOR;
@@ -8,10 +8,9 @@
 
   window.RAC_ESCENAS = function (d) {
     const T = DATOS.textos(d), p = d.people, c = d.club, s = d.social;
-    const A = c.active, G = Math.min(p.inGroup, p.total), costo = DATOS.costo(d);
-    const proyMax = DATOS.proyeccion(d, costo);
+    const A = c.active, G = Math.min(p.inGroup, p.total);
     const seguidores = Math.max(1, s.followers);
-    const n = Math.max(seguidores, A + p.total + 1, proyMax, c.goal * 2 + 60, 200);
+    const n = Math.max(seguidores, A + p.total + 1, c.goal * 2 + 60, 200);
 
     // Identidad estable de cada punto: 0 protagonista · 1..A socios · luego quienes escribieron · luego el resto.
     const SOCIOS = Array.from({ length: A }, (_, i) => 1 + i);
@@ -20,6 +19,8 @@
     const LEJOS = [];
     for (let i = GENTE.length ? A + p.total : 0; i < seguidores; i++) if (i > A || !i) LEJOS.push(i);
     const NUEVAS = SOCIOS.slice(A - Math.min(A, c.newMembers.length));
+    // Los honorarios no ocupan una silla: usan los últimos puntos de la multitud.
+    const HONOR = (c.honorary || []).slice(0, 3).map((x, j) => [LEJOS[LEJOS.length - 1 - j], x]).filter(x => x[0] !== undefined);
 
     let m = null, L = null, st = null;
 
@@ -117,7 +118,7 @@
     }
 
     /* ---------- 3 · Los de afuera ---------- */
-    const FUERA = DATOS.deCada(s.outsideViews, s.views), PAUTA = DATOS.deCada(s.adViews, s.views);
+    const FUERA = DATOS.deCada(s.outsideViews, s.views);
     function vistas(fase) {
       plana(L.vertical ? .55 : .58);
       const u = L.base, radio = u * .145, r = u * .024, usados = new Set();
@@ -127,8 +128,7 @@
         if (!fase) { x = ((i % 5) - 2) * u * .1; y = (Math.floor(i / 5) - 1.5) * u * .1; }
         else if (i < 20 - FUERA) { const a = i / Math.max(1, 20 - FUERA) * TAU + .4; const rr = 20 - FUERA > 1 ? radio * .45 : 0; x = Math.cos(a) * rr; y = Math.sin(a) * rr; }
         else { const j = i - (20 - FUERA), a = j / Math.max(1, FUERA) * TAU - Math.PI / 2; const rr = radio * (1.55 + (j % 2) * .28); x = Math.cos(a) * rr; y = Math.sin(a) * rr; }
-        const oro = fase === 2 && i >= 20 - PAUTA;
-        m.ir(i, { x, y, r, a: 1, g: oro ? .75 : .3, c: oro ? COL.oro : (!fase || i >= 20 - FUERA ? COL.rosa : COL.heroe), k: 18, amort: .7, resp: u * .004,
+        m.ir(i, { x, y, r, a: 1, g: .3, c: !fase || i >= 20 - FUERA ? COL.rosa : COL.heroe, k: 18, amort: .7, resp: u * .004,
           espera: fase ? (i % 20) * .035 : 0 });
       }
       for (let i = 20; i < m.n; i++) m.ir(i, { a: 0, g: 0 });
@@ -236,42 +236,17 @@
         m.ir(i, { x: ((j % porFila) - (enFila - 1) / 2) * sep, y: 0, z: g * (L.vertical ? 2.9 - fila * .95 : 1.7 - fila * .75),
           r: g * .15, a: 1, g: .9, c: COL.oro, k: 11, amort: .7, resp: g * .015, espera: .5 + j * .55 });
       });
-      st.capaA.nombres = 1;
+      st.capaA.nombres = 1; st.rotulados = NUEVAS.map((i, j) => [i, c.newMembers[j]]);
+    }
+    function honorarios(desde) {
+      mesa(desde); st.wA = .07;
+      const g = L.mesa;
+      m.camara({ zoom: .98, pitch: .95, yaw: .05, oy: L.vertical ? .72 : .75 }, 1.1);
+      HONOR.forEach(([i], j) => m.ir(i, { x: (j - (HONOR.length - 1) / 2) * g * 1.9, y: 0, z: g * 1.95, r: g * .19, a: 1, g: 1, c: COL.oro, k: 9, amort: .72, resp: g * .015, espera: .35 + j * .4 }));
+      st.capaA.nombres = 1; st.rotulados = HONOR;
     }
 
-    /* ---------- 8 · Junio ---------- */
-    function relleno(total, x0, x1, h0, h1, base) {
-      const area = (x1 - x0) * (h0 + h1) / 2;
-      const malla = paso => {
-        const o = [];
-        for (let x = x0 + paso / 2; x < x1; x += paso) {
-          const h = h0 + (h1 - h0) * (x - x0) / (x1 - x0);
-          for (let y = paso / 2; y < h; y += paso) o.push([x, base - y]);
-        }
-        return o;
-      };
-      let lo = .5, hi = Math.sqrt(area / total) * 2 + 2;
-      for (let i = 0; i < 22; i++) { const q = (lo + hi) / 2; if (malla(q).length >= total) lo = q; else hi = q; }
-      return { paso: lo, pts: malla(lo).slice(0, total) };
-    }
-    function junio(inversion, inicial) {
-      plana(.5);
-      const W = L.W, H = L.H, x0 = -W * (L.vertical ? .42 : .38), x1 = -x0, base = H * .11, alto = H * .34;
-      const final = DATOS.proyeccion(d, inversion), tope = Math.max(proyMax, 1);
-      const h0 = alto * seguidores / tope, h1 = alto * final / tope;
-      const r = relleno(Math.min(final, m.n), x0, x1, h0, h1, base), usados = new Set();
-      r.pts.forEach((q, i) => {
-        usados.add(i);
-        const nueva = i >= seguidores;
-        m.ir(i, Object.assign({ x: q[0], y: q[1], r: r.paso * (i ? .4 : .9), a: 1, g: i ? 0 : .8, c: !i ? COL.heroe : nueva ? COL.claro : COL.cran, k: 20, amort: .75, resp: 0 },
-          inicial ? { espera: (q[0] - x0) / (x1 - x0) * 1.1 } : { espera: 0 }));
-      });
-      for (let i = 0; i < m.n; i++) if (!usados.has(i)) m.ir(i, { a: 0, g: 0 });
-      st.linea = { x0, x1, base, h0, h1: st.linea ? st.linea.h1 : h1, meta: h1, final };
-      st.capaA.linea = 1; st.inversion = inversion;
-    }
-
-    /* ---------- 9 · Dos mesas ---------- */
+    /* ---------- 7 · Dos mesas ---------- */
     function dosMesas(desde) {
       const W = L.W, H = L.H, R = azar(17);
       const r = Math.min(W * (L.vertical ? .2 : .11), H * (L.vertical ? .095 : .17));
@@ -317,23 +292,6 @@
       });
     }
 
-    /* ---------- 10 · Dos para cada uno ---------- */
-    function dosPara(desde) {
-      mesa(desde, true);
-      const g = L.mesa, cada = DATOS.reparto(G, A).cada || 1;
-      m.camara({ zoom: 1, pitch: .9, yaw: 0, oy: L.vertical ? .56 : .61 }, 1.1);
-      const orden = GRUPO.filter(i => i).concat(GRUPO.filter(i => !i));
-      orden.forEach((i, j) => {
-        const socio = j % Math.max(1, A), vuelta = Math.floor(j / Math.max(1, A));
-        const extra = vuelta >= cada;
-        const a = socio / Math.max(1, A) * TAU + .14 + (extra ? .28 : (vuelta - (cada - 1) / 2) * .2);
-        const r = extra ? 1.85 : 1.38;
-        m.ir(i, { x: Math.cos(a) * r * g, y: Math.sin(a) * r * g, z: g * .08, r: g * (i ? .055 : .08), a: 1, g: i ? .3 : .95, c: i ? COL.grupo : COL.heroe, k: 9, amort: .8, resp: g * .012,
-          espera: desde ? .6 + j * .08 + (i ? 0 : .9) : 0 });
-      });
-      st.capaA.lazos = 1; st.lazos = orden.map((i, j) => [i, SOCIOS[j % Math.max(1, A)]]).filter(x => x[1] !== undefined);
-    }
-
     /* ---------- Pasos ---------- */
     const arriba = (id, html, t) => ({ id, html, clase: 'arriba', t });
     const M = T.mesa;
@@ -345,7 +303,6 @@
         tick() { st.capaA.cal = 1; } },
       s.views && { nombre: 'Vistas', textos: [arriba('vis', T.afuera[0], .5)], entra() { vistas(0); }, legend: true },
       s.views && { nombre: 'Los de afuera', textos: [arriba('fue', T.afuera[1], .5)], entra() { vistas(1); } },
-      s.views && s.adSpend && { nombre: 'La pauta', textos: [arriba('pau', T.afuera[2], .5)], entra() { vistas(2); } },
       p.total && { nombre: 'Nos escribieron', textos: [arriba('esc', T.escribieron[0], .7)], entra: escribieron, tick() {
         st.capaA.sem = 1;
         const u = st.sem.cols[st.sem.cols.length - 1];
@@ -357,12 +314,8 @@
       p.total && { nombre: M[2], textos: [arriba('preg', M[1])], entra() { mesa(); st.wA = .035; st.luzA = .2; st.ceroA = 1; m.camara({ zoom: 1.09, yaw: .27 }, .6); }, tick: girar },
       p.total && { nombre: M[3].replace('.', ''), textos: [{ id: 'tod', html: M[3], clase: 'arriba grande', t: .6 }], entra() { mesa(); st.wA = .12; st.ceroA = 1; st.luzA = 1; st.espera = !p.members; m.camara({ zoom: 1.04, yaw: .4 }, .55); }, tick: girar },
       NUEVAS.length && { nombre: 'Las que entraron', textos: [arriba('sabe', T.entraron[0], .5), { id: 'ent', html: T.entraron[1], clase: 'arriba segunda', t: 1.4 }], entra(ad) { entraron(ad); st.luzA = .9; }, tick: girar },
-      s.followers && { nombre: 'Junio de 2027', control: !!costo,
-        textos: [arriba('jun', T.junio[0], .4), { id: 'j0', html: T.junio[1], clase: 'linea1', t: 1.6 }].concat(costo ? [{ id: 'j1', html: T.junio[2], clase: 'linea2', t: 3.4 }] : [], [{ id: 'est', html: T.junio[3], clase: 'nota junio', t: 1 }]),
-        entra() { st.linea = null; junio(0, true); }, tick() { if (costo && st.t > 3.2 && !st.hechos.full && !st.tocado) { st.hechos.full = 1; junio(costo, false); st.ui.control(costo); } },
-        mover(v) { st.tocado = true; junio(v, false); } },
+      HONOR.length && { nombre: 'Socio honorario', textos: [arriba('hon', T.honorario, .5)], entra(ad) { honorarios(ad); st.luzA = .9; }, tick: girar },
       A && c.goal > A && { nombre: 'Dos mesas', textos: [{ id: 'm0', html: T.mesas[0], clase: 'mesaA', t: .7 }, { id: 'm1', html: T.mesas[1], clase: 'mesaB', t: 1.6 }], entra(ad) { dosMesas(ad); }, tick: pasarDeLargo },
-      A && { nombre: 'Dos para cada uno', textos: [arriba('dos0', T.dos[0], .5), { id: 'dos1', html: T.dos[1], clase: 'arriba grande segunda', t: 1.8 }].concat(T.dos[2] ? [{ id: 'dos2', html: T.dos[2], clase: 'pie bajo dos', t: 3.6 }] : []), entra(ad) { dosPara(ad); st.luzA = 1; } },
     ].filter(Boolean);
 
     /* ---------- Dibujo ---------- */
@@ -417,16 +370,6 @@
         g.globalAlpha = k.puerta; g.strokeStyle = '#FFD9E8'; g.lineWidth = 2.5 + Math.min(4, cruzando); g.beginPath();
         g.ellipse(o[0], o[1], P.rx, P.ry * (.4 + .6 * k.puerta), 0, 0, TAU); g.stroke(); g.globalAlpha = 1;
       }
-      if (k.linea > .01 && st.linea) {
-        const l = st.linea, a = m.proy(l.x0, l.base - l.h0, 0), b = m.proy(l.x1, l.base - l.h1, 0), z0 = m.proy(l.x0, l.base, 0), z1 = m.proy(l.x1, l.base, 0);
-        const u = suave(0, 1.3, st.t);
-        l.h1 += (l.meta - l.h1) * (m.quieto ? 1 : .08);
-        g.globalAlpha = k.linea; g.strokeStyle = '#FFD9E8'; g.lineWidth = 2.5; g.setLineDash([8, 7]); g.beginPath(); g.moveTo(a[0], a[1] - 8); g.lineTo(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - 8); g.stroke(); g.setLineDash([]);
-        g.globalAlpha = k.linea * .35; g.lineWidth = 1; g.beginPath(); g.moveTo(z0[0], z0[1] + 4); g.lineTo(z1[0], z1[1] + 4); g.stroke(); g.globalAlpha = 1;
-        rotulo(`${DATOS.hoy(d)} · ${DATOS.num(s.followers)}`, a[0] + 46, z0[1] + 24, 13, null, k.linea);
-        rotulo('junio 2027', b[0] - 36, z1[1] + 24, 13, null, k.linea);
-        rotulo(`~${DATOS.num(l.final)}`, b[0] - 30, b[1] - 22, Math.max(18, L.base * .034), '#FFF6FA', k.linea * u, 800);
-      }
       // Puntos: primero lo que queda detrás de las mesas.
       const detras = [], delante = [];
       for (let i = 0; i < m.n; i++) {
@@ -441,11 +384,6 @@
         m.volcar();
       }
       delante.forEach(q => m.punto(q)); m.volcar();
-      if (k.lazos > .01 && st.lazos) {
-        g.strokeStyle = '#FFD9E8'; g.lineWidth = 1; g.globalAlpha = k.lazos * .4 * suave(2, 3.5, st.t);
-        st.lazos.forEach(par => { const a = m.p[par[0]], b = m.p[par[1]]; if (a.sx === null || b.sx === null) return; g.beginPath(); g.moveTo(a.sx, a.sy); g.lineTo(b.sx, b.sy); g.stroke(); });
-        g.globalAlpha = 1;
-      }
       if (k.sem > .01 && st.sem) {
         st.sem.cols.forEach((col, j) => {
           const q = m.proy(col.x, st.sem.base, 0), v = k.sem * suave(j * .28, j * .28 + .6, st.t);
@@ -455,23 +393,23 @@
           if (col.sem.open && T.escribieron[1]) rotulo(T.escribieron[1], Math.min(q[0], L.W - 90), q[1] + 42, 12, '#FF9CC4', v);
         });
       }
-      if (k.nombres > .01) {
-        const tam = Math.max(12, Math.min(18, L.base * .02));
-        NUEVAS.forEach((i, j) => {
+      if (k.nombres > .01 && st.rotulados) {
+        const tam = Math.max(12, Math.min(26, L.base * .023));
+        st.rotulados.forEach(([i, quien], j) => {
           const q = m.p[i], v = k.nombres * suave(.9 + j * .55, 1.5 + j * .55, st.t);
           if (q.sx === null || v < .02) return;
           const y = q.sy + q.r * 1.3 + tam + 6;
-          rotulo(c.newMembers[j].name, q.sx, y, tam + 1, '#FFF6FA', v, 700);
-          rotulo(c.newMembers[j].role, q.sx, y + tam + 4, tam - 2, '#F7C35F', v, 500);
+          rotulo(quien.name, q.sx, y, tam + 1, '#FFF6FA', v, 700);
+          rotulo(quien.role.replace(/^Director\/a\b/, 'Dirección'), q.sx, y + tam + 4, tam - 2, '#F7C35F', v, 500);
         });
       }
     }
 
     function reiniciar(ad) {
-      st.adelante = ad; st.wA = 0; st.ceroA = 0; st.luzA = 0; st.asoman = false; st.espera = false; st.tocado = false;
+      st.adelante = ad; st.wA = 0; st.ceroA = 0; st.luzA = 0; st.asoman = false; st.espera = false;
       for (const k in st.capaA) st.capaA[k] = 0;
     }
 
-    return { n, pasos, medidas, dibujar, reiniciar, cero: () => M[2], costo, centroCero: () => L.mesa };
+    return { n, pasos, medidas, dibujar, reiniciar, cero: () => M[2], centroCero: () => L.mesa };
   };
 })();

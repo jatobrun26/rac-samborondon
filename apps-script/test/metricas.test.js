@@ -63,6 +63,7 @@ const MEMBERS = [
   ['Nueva Directora', 'Directora de Imagen', '', '', new Date(2026, 8, 1), '', ''],
   ['Nueva Sin Cargo', 'Socia', '', '', '01/09/2026', '', ''],
   ['Ya no', 'Tesorería', '', '', '01/09/2026', 'Inactivo', ''],
+  ['Invitado', 'Socio honorario', '', '', '', 'Activo', ''],
   ['', '', '', '', '', '', ''],
 ];
 const w = mundo(APS, MEMBERS);
@@ -92,6 +93,19 @@ test('socios activos y socias nuevas con cargo', () => {
   assert.strictEqual(res.club.start, 7);
   assert.strictEqual(res.club.periodEnd, '2027-06-30');
   assert.deepStrictEqual(res.club.newMembers, [{ name: 'Nueva Directora', role: 'Directora de Imagen' }]);
+});
+
+test('sin ninguna fecha de ingreso, entran las direcciones de área', () => {
+  const sinFechas = MEMBERS.map(r => [r[0], r[1], r[2], r[3], '', r[5], r[6]])
+    .concat([['Otra', 'Director/a de Servicio', '', '', '', 'Activo', '']]);
+  const x = mundo(APS, sinFechas), c = JSON.parse(JSON.stringify(x.gs.buildMetrics_(x.web, x.base, TODAY))).club;
+  assert.deepStrictEqual(c.newMembers.map(q => q.name), ['Nueva Directora', 'Otra']);
+  assert.strictEqual(c.newCount, 2);
+});
+
+test('el socio honorario aparece aparte y no suma a los activos', () => {
+  assert.strictEqual(res.club.active, 3);
+  assert.deepStrictEqual(res.club.honorary, [{ name: 'Invitado', role: 'Socio honorario' }]);
 });
 
 test('Instagram usa la fila más reciente y los días con fecha', () => {

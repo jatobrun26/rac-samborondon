@@ -406,12 +406,20 @@ function clubMetrics_(base, config, tz) {
   const iState = head.indexOf('Estado');
   const iIn = head.indexOf('Fecha de ingreso');
   const periodStart = isoDay_(config['Inicio del periodo'], tz);
-  const active = v.slice(1).filter(r => String(r[iName]).trim() && (iState < 0 || String(r[iState]).trim() !== 'Inactivo'));
+  const iRole = head.indexOf('Cargo');
+  // Los socios honorarios no cuentan como socios activos.
+  const active = v.slice(1).filter(r => String(r[iName]).trim() && (iState < 0 || String(r[iState]).trim() !== 'Inactivo')
+    && !(iRole >= 0 && /honorari/i.test(String(r[iRole]))));
   const fresh = {};
   active.forEach(r => {
     const d = iIn >= 0 ? isoDay_(r[iIn], tz) : '';
     if (d && periodStart && d >= periodStart) fresh[String(r[iName]).trim()] = true;
   });
+  // Mientras nadie tenga fecha de ingreso escrita, se muestran las direcciones de área:
+  // en el periodo 2026–2027 las ocupan quienes acaban de entrar.
+  if (iRole >= 0 && !active.some(r => iIn >= 0 && isoDay_(r[iIn], tz))) {
+    active.forEach(r => { if (/^director/i.test(String(r[iRole]).trim())) fresh[String(r[iName]).trim()] = true; });
+  }
   return {
     active: active.length,
     start: Number(config['Socios al inicio']) || 0,
@@ -421,6 +429,8 @@ function clubMetrics_(base, config, tz) {
     // Solo quienes ya salen en la directiva pública (nombre y cargo).
     newMembers: readBoard_(base).filter(m => fresh[m.name] && !/^socia/i.test(m.role)),
     newCount: Object.keys(fresh).length,
+    honorary: v.slice(1).filter(r => String(r[iName]).trim() && iRole >= 0 && /honorari/i.test(String(r[iRole])) && (iState < 0 || String(r[iState]).trim() !== 'Inactivo'))
+      .map(r => ({ name: String(r[iName]).trim(), role: String(r[iRole]).trim() })),
   };
 }
 
